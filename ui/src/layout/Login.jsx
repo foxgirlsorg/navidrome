@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react'
 import PropTypes from 'prop-types'
 import { Field, Form } from 'react-final-form'
 import { useDispatch } from 'react-redux'
-import { useHistory } from 'react-router-dom'
+import { useHistory, useLocation } from 'react-router-dom'
 import Button from '@material-ui/core/Button'
 import Card from '@material-ui/core/Card'
 import CardActions from '@material-ui/core/CardActions'
@@ -23,8 +23,10 @@ import Logo from '../icons/android-icon-192x192.png'
 import Notification from './Notification'
 import useCurrentTheme from '../themes/useCurrentTheme'
 import config from '../config'
+import authProvider from '../authProvider'
 import { clearQueue } from '../actions'
 import { INSIGHTS_DOC_URL } from '../consts.js'
+import { baseUrl } from '../utils'
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -78,6 +80,16 @@ const useStyles = makeStyles(
     actions: {
       padding: '0 1em 1em 1em',
     },
+    providers: {
+      padding: '0 1em 1em 1em',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '0.75em',
+    },
+    providerIcon: {
+      width: 20,
+      height: 20,
+    },
     button: {},
     systemNameLink: {
       textDecoration: 'none',
@@ -112,9 +124,14 @@ const renderInput = ({
   />
 )
 
+const startOidcLogin = (id) => {
+  window.location.href = baseUrl(`/auth/oidc/${encodeURIComponent(id)}/login`)
+}
+
 const FormLogin = ({ loading, handleSubmit, validate }) => {
   const translate = useTranslate()
   const classes = useStyles()
+  const authProviders = config.authProviders || []
 
   return (
     <Form
@@ -178,6 +195,31 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                   {translate('ra.auth.sign_in')}
                 </Button>
               </CardActions>
+              {!config.firstTime && authProviders.length > 0 && (
+                <div className={classes.providers}>
+                  {authProviders.map((provider) => (
+                    <Button
+                      key={provider.id}
+                      variant="outlined"
+                      color="primary"
+                      fullWidth
+                      disabled={loading}
+                      onClick={() => startOidcLogin(provider.id)}
+                      startIcon={
+                        provider.iconUrl ? (
+                          <img
+                            src={provider.iconUrl}
+                            alt=""
+                            className={classes.providerIcon}
+                          />
+                        ) : undefined
+                      }
+                    >
+                      {translate('login.signInWith', { name: provider.name })}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </Card>
             <Notification />
           </div>
@@ -325,6 +367,7 @@ const Login = ({ location }) => {
   const dispatch = useDispatch()
   const checkAuth = useCheckAuth()
   const history = useHistory()
+  const { search } = useLocation()
 
   // Signed-in users opening #/login go straight to the app;
   // replace keeps Back from bouncing.
@@ -333,6 +376,32 @@ const Login = ({ location }) => {
       .then(() => history.replace('/'))
       .catch(() => {})
   }, [checkAuth, history])
+
+  // The OIDC callback redirects back here with either a one-time code to exchange
+  // or an error message in the query string (HashRouter keeps it inside the hash)
+  useEffect(() => {
+    const params = new URLSearchParams(search)
+    const oidcCode = params.get('oidc_code')
+    const oidcError = params.get('oidc_error')
+    if (!oidcCode && !oidcError) {
+      return
+    }
+    // Drop the one-time params so a refresh does not repeat them
+    history.replace('/login')
+    if (oidcError) {
+      notify(oidcError, 'error')
+      return
+    }
+    setLoading(true)
+    dispatch(clearQueue())
+    authProvider
+      .oidcLogin(oidcCode)
+      .then(() => history.replace('/'))
+      .catch((error) => {
+        setLoading(false)
+        notify(error?.message || 'ra.auth.sign_in_error', 'error')
+      })
+  }, [search, history, notify, dispatch])
 
   const handleSubmit = useCallback(
     (auth) => {

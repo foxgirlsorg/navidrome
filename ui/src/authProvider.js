@@ -68,6 +68,35 @@ const authProvider = {
       })
   },
 
+  oidcLogin: (code) => {
+    const request = new Request(baseUrl('/auth/oidc/exchange'), {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+      headers: new Headers({ 'Content-Type': 'application/json' }),
+    })
+    return fetch(request)
+      .then((response) => {
+        if (response.status < 200 || response.status >= 300) {
+          throw new Error(response.statusText)
+        }
+        return response.json()
+      })
+      .then((response) => {
+        jwtDecode(response.token) // Validate token
+        storeAuthenticationInfo(response)
+        // Avoid "going to create admin" dialog after logout/login without a refresh
+        config.firstTime = false
+        return response
+      })
+      .catch((error) => {
+        if (isNetworkError(error)) {
+          throw new Error('errors.network_error')
+        }
+
+        throw new Error(error)
+      })
+  },
+
   logout: () => {
     removeItems()
     // Only proxy-authenticated sessions go to the IdP; others (e.g. direct LAN access) get the login form

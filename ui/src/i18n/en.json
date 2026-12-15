@@ -703,6 +703,56 @@
     "sharedPlaylists": "Shared Playlists",
     "about": "About"
   },
+  "siteconfig": {
+    "name": "Authentication providers",
+    "description": "Configure OpenID Connect and OAuth 2.0 providers that users can sign in with. Changes take effect after saving.",
+    "redirectUrl": "Redirect URL",
+    "redirectHelp": "Register this URL as the redirect/callback URL at your provider",
+    "add": "Add provider",
+    "addFromPreset": "Add from preset",
+    "save": "Save",
+    "remove": "Remove",
+    "newProvider": "New provider",
+    "empty": "No authentication providers configured yet.",
+    "adminOnly": "Only administrators can manage authentication providers.",
+    "secretHelp": "Leave as ******** to keep the stored secret",
+    "claimHelp": "Claim name in the provider's user info response",
+    "types": {
+      "oidc": "OpenID Connect",
+      "oauth2": "OAuth 2.0"
+    },
+    "presets": {
+      "google": "Google",
+      "github": "GitHub",
+      "discord": "Discord",
+      "genericOidc": "Generic OIDC (Authentik, Keycloak, Authelia)"
+    },
+    "fields": {
+      "id": "ID (a-z, 0-9, _ and -)",
+      "name": "Display name",
+      "type": "Type",
+      "enabled": "Enabled",
+      "issuer": "Issuer URL",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "scopes": "Scopes (space separated)",
+      "authUrl": "Authorization URL",
+      "tokenUrl": "Token URL",
+      "userInfoUrl": "User info URL",
+      "subjectClaim": "Subject claim",
+      "usernameClaim": "Username claim",
+      "nameClaim": "Name claim",
+      "emailClaim": "Email claim",
+      "iconUrl": "Icon URL",
+      "autoCreate": "Create users automatically",
+      "linkByEmail": "Link to existing user by email",
+      "adminClaim": "Admin claim",
+      "adminValue": "Admin claim value"
+    },
+    "saved": "Authentication providers saved",
+    "saveError": "Could not save providers: %{error}",
+    "loadError": "Could not load providers: %{error}"
+  },
   "player": {
     "playListsText": "Play Queue",
     "openText": "Open",
@@ -772,6 +822,9 @@
     "title": "Now Playing",
     "empty": "Nothing playing",
     "minutesAgo": "%{smart_count} minute ago |||| %{smart_count} minutes ago"
+  },
+  "login": {
+    "signInWith": "Sign in with %{name}"
   },
   "help": {
     "title": "Navidrome Hotkeys",
