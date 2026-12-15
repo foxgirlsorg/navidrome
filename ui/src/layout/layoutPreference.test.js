@@ -41,6 +41,20 @@ describe('layoutPreference', () => {
     })
   })
 
+  describe('one-time switch to the new layout', () => {
+    it('moves someone who was on classic to the new layout once', () => {
+      localStorage.setItem('layout', 'classic')
+      expect(getLayoutPreference()).toBe('spotify')
+    })
+
+    it('keeps a classic choice made afterwards', () => {
+      localStorage.setItem('layout', 'classic')
+      getLayoutPreference()
+      setLayoutPreference('classic')
+      expect(getLayoutPreference()).toBe('classic')
+    })
+  })
+
   describe('accent colour', () => {
     it('falls back to the admin default when nothing is stored', () => {
       expect(getAccentColor()).toBe('#1ed760')
