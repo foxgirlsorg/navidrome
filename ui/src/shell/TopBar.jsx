@@ -21,6 +21,7 @@ const useStyles = makeStyles((theme) => ({
     padding: '0 32px',
     backgroundColor: 'transparent',
     borderRadius: 0,
+    transition: 'background-color 160ms',
     [theme.breakpoints.down('sm')]: {
       height: 56,
       padding: '0 8px 0 4px',
@@ -52,6 +53,7 @@ const useStyles = makeStyles((theme) => ({
     opacity: 0,
     pointerEvents: 'none',
   },
+  scrolled: { backgroundColor: '#121212' },
   tools: {
     display: 'flex',
     alignItems: 'center',
@@ -63,9 +65,16 @@ const useStyles = makeStyles((theme) => ({
 
 const TopBar = ({ mobile, onMenu }) => {
   const classes = useStyles()
+  const [scrolled, setScrolled] = React.useState(false)
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   const history = useHistory()
   return (
-    <header className={classes.bar}>
+    <header className={`${classes.bar} ${scrolled ? classes.scrolled : ''}`}>
       {mobile ? (
         <IconButton aria-label="Menu" onClick={onMenu} color="inherit">
           <MenuIcon />
