@@ -6,6 +6,7 @@ import (
 
 	"github.com/deluan/rest"
 	"github.com/go-chi/chi/v5"
+	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/core/siteconfig"
 )
 
@@ -63,5 +64,24 @@ func (api *Router) addBrandingRoute(r chi.Router) {
 			return
 		}
 		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetBranding())
+	})
+}
+
+// addAdminSettingsRoute exposes the server options that can be edited from the admin panel.
+func (api *Router) addAdminSettingsRoute(r chi.Router) {
+	r.Get("/adminsettings", func(w http.ResponseWriter, _ *http.Request) {
+		_ = rest.RespondWithJSON(w, http.StatusOK, conf.AdminSettings())
+	})
+	r.Put("/adminsettings", func(w http.ResponseWriter, req *http.Request) {
+		var changes map[string]any
+		if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<20)).Decode(&changes); err != nil {
+			_ = rest.RespondWithError(w, http.StatusBadRequest, "invalid request payload")
+			return
+		}
+		if err := conf.SaveAdminSettings(changes); err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, conf.AdminSettings())
 	})
 }
