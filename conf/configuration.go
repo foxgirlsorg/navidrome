@@ -361,6 +361,7 @@ func Load(noConfigDump bool) {
 		}
 	}
 	mapRecentlyAddedByModTime()
+	applyAdminSettings()
 
 	s := clone(current.Load())
 	err := viper.Unmarshal(s, viper.DecodeHook(
