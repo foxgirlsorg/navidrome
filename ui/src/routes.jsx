@@ -4,6 +4,7 @@ import Personal from './personal/Personal'
 import AuthProviders from './siteconfig/AuthProviders'
 import Branding from './siteconfig/Branding'
 import ServerSettings from './siteconfig/ServerSettings'
+import Storage from './siteconfig/Storage'
 import AdminHome from './shell/AdminHome'
 
 const routes = [
@@ -26,6 +27,12 @@ const routes = [
     path="/admin/branding"
     render={() => <Branding />}
     key={'siteconfig-branding'}
+  />,
+  <Route
+    exact
+    path="/admin/storage"
+    render={() => <Storage />}
+    key={'siteconfig-storage'}
   />,
   <Route
     exact

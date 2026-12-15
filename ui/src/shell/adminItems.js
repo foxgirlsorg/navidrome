@@ -4,6 +4,7 @@ import VpnKeyIcon from '@material-ui/icons/VpnKey'
 import PaletteIcon from '@material-ui/icons/Palette'
 import SettingsIcon from '@material-ui/icons/Settings'
 import DashboardIcon from '@material-ui/icons/Dashboard'
+import CloudQueueIcon from '@material-ui/icons/CloudQueue'
 
 const matchExact = (path) => (pathname) => pathname === path
 
@@ -31,6 +32,13 @@ export const adminItems = [
     label: 'Libraries',
     icon: LibraryMusicIcon,
     match: matchSection('/library'),
+  },
+  {
+    key: 'storage',
+    to: '/admin/storage',
+    label: 'Storage',
+    icon: CloudQueueIcon,
+    match: matchSection('/admin/storage'),
   },
   {
     key: 'auth',
