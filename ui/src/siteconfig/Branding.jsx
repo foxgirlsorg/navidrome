@@ -35,13 +35,15 @@ const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS]
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 const useStyles = makeStyles((theme) => ({
-  root: { marginTop: '1em' },
+  root: { marginTop: '1em', overflowX: 'hidden' },
   hint: { marginBottom: theme.spacing(2) },
   fields: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-    gap: theme.spacing(2),
+    alignItems: 'start',
+    columnGap: theme.spacing(2),
   },
+  wide: { gridColumn: '1 / -1' },
   colorRow: {
     display: 'flex',
     alignItems: 'center',
@@ -55,7 +57,10 @@ const useStyles = makeStyles((theme) => ({
     background: 'none',
     cursor: 'pointer',
     flexShrink: 0,
+    marginTop: theme.spacing(0.5),
   },
+  card: { display: 'flex', flexDirection: 'column' },
+  cardBody: { flexGrow: 1 },
   toolbar: {
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(3),
@@ -115,8 +120,8 @@ const AssetCard = ({ slot, asset, onUpload, onReset }) => {
   }
 
   return (
-    <Card>
-      <CardContent>
+    <Card className={classes.card}>
+      <CardContent className={classes.cardBody}>
         <Typography variant="subtitle1">{label}</Typography>
         <div className={classes.preview}>
           {asset ? (
@@ -286,6 +291,7 @@ const Branding = () => {
                   fullWidth
                   margin="dense"
                   variant="outlined"
+                  className={field === 'description' ? classes.wide : undefined}
                   multiline={field === 'description'}
                   rows={2}
                   label={translate(`siteconfig.branding.fields.${field}`)}

@@ -22,12 +22,14 @@ import SaveIcon from '@material-ui/icons/Save'
 import WarningIcon from '@material-ui/icons/Warning'
 // eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
+import config from '../config'
 
 const SETTINGS_URL = '/api/adminsettings'
 const DEVELOPER_GROUP = 'Developer'
+const GROUP_ORDER = ['General', 'Interface', 'Features']
 
 const useStyles = makeStyles((theme) => ({
-  root: { marginTop: '1em' },
+  root: { marginTop: '1em', overflowX: 'hidden' },
   hint: { marginBottom: theme.spacing(2) },
   banner: {
     display: 'flex',
@@ -50,6 +52,7 @@ const useStyles = makeStyles((theme) => ({
     padding: theme.spacing(1, 0),
     borderBottom: `1px solid ${theme.palette.divider}`,
   },
+  defaultText: { overflowWrap: 'anywhere' },
   inputRow: {
     display: 'flex',
     alignItems: 'center',
@@ -166,9 +169,14 @@ const ServerSettings = () => {
       }
       map.get(s.group).push(s)
     })
-    // Developer group goes last
+    // General options first, integrations in the middle, Developer last
+    const rank = (g) => {
+      const i = GROUP_ORDER.indexOf(g)
+      if (g === DEVELOPER_GROUP) return GROUP_ORDER.length + 1
+      return i === -1 ? GROUP_ORDER.length : i
+    }
     return Array.from(map.entries()).sort(
-      ([a], [b]) => (a === DEVELOPER_GROUP) - (b === DEVELOPER_GROUP),
+      ([a], [b]) => rank(a) - rank(b) || a.localeCompare(b),
     )
   }, [settings, query])
 
@@ -346,7 +354,12 @@ const ServerSettings = () => {
           )}
         </div>
         {!secret && (
-          <Typography variant="caption" color="textSecondary" component="div">
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            component="div"
+            className={classes.defaultText}
+          >
             {translate('siteconfig.settings.default', {
               value: textOf(setting.default) || '-',
             })}
@@ -381,7 +394,9 @@ const ServerSettings = () => {
 
   return (
     <Card className={classes.root}>
-      <Title title={'Navidrome - ' + translate('siteconfig.menu.settings')} />
+      <Title
+        title={config.siteName + ' - ' + translate('siteconfig.menu.settings')}
+      />
       <CardContent>
         <Typography variant="h5">
           {translate('siteconfig.menu.settings')}

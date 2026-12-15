@@ -19,6 +19,7 @@ import DeleteIcon from '@material-ui/icons/Delete'
 import SaveIcon from '@material-ui/icons/Save'
 // eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
+import config from '../config'
 import { baseUrl } from '../utils'
 
 const SITECONFIG_URL = '/api/siteconfig'
@@ -106,10 +107,10 @@ const OAUTH2_FIELDS = ['authUrl', 'tokenUrl', 'userInfoUrl']
 const SWITCH_FIELDS = ['enabled', 'autoCreate', 'linkByEmail']
 
 const useStyles = makeStyles((theme) => ({
-  root: { marginTop: '1em' },
+  root: { marginTop: '1em', overflowX: 'hidden' },
   grid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 480px), 1fr))',
     gap: theme.spacing(2),
     marginBottom: theme.spacing(2),
   },
@@ -118,6 +119,11 @@ const useStyles = makeStyles((theme) => ({
     flexWrap: 'wrap',
     gap: theme.spacing(1),
     marginBottom: theme.spacing(2),
+  },
+  fields: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+    columnGap: theme.spacing(2),
   },
   switches: {
     display: 'flex',
@@ -277,8 +283,11 @@ const AuthProviders = () => {
               {translate('siteconfig.types.oauth2')}
             </option>
           </TextField>
-          {TEXT_FIELDS.map((field) => renderField(index, provider, field))}
-          {typeFields.map((field) => renderField(index, provider, field))}
+          <div className={classes.fields}>
+            {['id', 'name']
+              .concat(typeFields, TEXT_FIELDS.slice(2))
+              .map((field) => renderField(index, provider, field))}
+          </div>
           <div className={classes.switches}>
             {SWITCH_FIELDS.map((field) => renderSwitch(index, provider, field))}
           </div>
@@ -299,7 +308,7 @@ const AuthProviders = () => {
 
   return (
     <Card className={classes.root}>
-      <Title title={'Navidrome - ' + translate('siteconfig.name')} />
+      <Title title={config.siteName + ' - ' + translate('siteconfig.name')} />
       <CardContent>
         <Typography variant="h5">{translate('siteconfig.name')}</Typography>
         <Typography variant="body2" className={classes.hint}>

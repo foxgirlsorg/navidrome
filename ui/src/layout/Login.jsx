@@ -153,14 +153,18 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                 <img src={logoSrc} className={classes.icon} alt={'logo'} />
               </div>
               <div className={classes.systemName}>
-                <a
-                  href="https://www.navidrome.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={classes.systemNameLink}
-                >
-                  {config.siteName}
-                </a>
+                {config.siteName === 'Navidrome' ? (
+                  <a
+                    href="https://www.navidrome.org"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={classes.systemNameLink}
+                  >
+                    {config.siteName}
+                  </a>
+                ) : (
+                  <span>{config.siteName}</span>
+                )}
               </div>
               {config.welcomeMessage && (
                 <div
@@ -208,6 +212,7 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                   {authProviders.map((provider) => (
                     <Button
                       key={provider.id}
+                      type="button"
                       variant="outlined"
                       color="primary"
                       fullWidth
