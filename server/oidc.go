@@ -245,7 +245,7 @@ func fetchClaims(ctx context.Context, p siteconfig.Provider, code string, pend o
 	if err != nil {
 		return nil, fmt.Errorf("userinfo: %w", err)
 	}
-	resp, err := cfg.Client(ctx, token).Do(infoReq) //nolint:gosec // endpoint is configured by an administrator
+	resp, err := cfg.Client(ctx, token).Do(infoReq)
 	if err != nil {
 		return nil, fmt.Errorf("userinfo: %w", err)
 	}
