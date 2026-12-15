@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/navidrome/navidrome/core/storage/s3"
 	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/navidrome/navidrome/core/storage/s3"
 
 	"github.com/deluan/rest"
 	"github.com/navidrome/navidrome/core/storage"

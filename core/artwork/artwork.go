@@ -5,9 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/navidrome/navidrome/core/siteconfig"
 	"io"
 	"time"
+
+	"github.com/navidrome/navidrome/core/siteconfig"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"

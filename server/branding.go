@@ -2,11 +2,12 @@ package server
 
 import (
 	"encoding/json"
-	"github.com/navidrome/navidrome/log"
 	"io"
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/navidrome/navidrome/log"
 
 	"github.com/navidrome/navidrome/core/siteconfig"
 )

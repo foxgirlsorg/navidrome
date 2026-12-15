@@ -2,10 +2,11 @@ package artwork
 
 import (
 	"context"
-	"github.com/navidrome/navidrome/core/storage/s3"
 	"net/url"
 	"path/filepath"
 	"strings"
+
+	"github.com/navidrome/navidrome/core/storage/s3"
 
 	"github.com/navidrome/navidrome/core/storage"
 	"github.com/navidrome/navidrome/model"
