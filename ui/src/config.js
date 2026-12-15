@@ -31,6 +31,13 @@ const defaultConfig = {
   enableArtworkUpload: true,
   enableSharing: true,
   shareURL: '',
+  shareStyle: {
+    accent: '#1ed760',
+    background: '',
+    heading: '',
+    footer: '',
+    hideCover: false,
+  },
   defaultDownloadableShare: true,
   devSidebarPlaylists: true,
   lastFMEnabled: true,

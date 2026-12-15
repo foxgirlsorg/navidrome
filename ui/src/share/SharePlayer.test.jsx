@@ -35,6 +35,7 @@ vi.mock('../config', () => ({
 }))
 
 vi.mock('../utils', () => ({
+  baseUrl: (path) => path,
   shareDownloadUrl: (id) => `/share/d/${id}`,
   shareStreamUrl: (id) => `/share/s/${id}`,
   shareCoverUrl: (id) => `/share/img/${id}`,

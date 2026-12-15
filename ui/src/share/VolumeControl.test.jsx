@@ -45,7 +45,7 @@ describe('VolumeControl', () => {
     renderControl()
 
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '1')
-    expect(screen.getByText('100%')).toBeInTheDocument()
+    expect(screen.queryByText('100%')).not.toBeInTheDocument()
   })
 
   it('sends slider values to the player', () => {
@@ -125,9 +125,9 @@ describe('VolumeControl', () => {
     act(() => vi.advanceTimersByTime(VOLUME_PROBE_MS))
     const button = screen.getByRole('button')
 
-    expect(button).toContainHTML(renderToStaticMarkup(<GoUnmute />))
+    expect(button).toContainHTML(renderToStaticMarkup(<GoUnmute size={18} />))
 
     fireEvent.click(button)
-    expect(button).toContainHTML(renderToStaticMarkup(<GoMute />))
+    expect(button).toContainHTML(renderToStaticMarkup(<GoMute size={18} />))
   })
 })

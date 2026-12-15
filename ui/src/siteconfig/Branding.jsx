@@ -6,6 +6,8 @@ import {
   CardActions,
   CardContent,
   CircularProgress,
+  Checkbox,
+  FormControlLabel,
   TextField,
   Typography,
   makeStyles,
@@ -29,17 +31,43 @@ const ASSET_SLOTS = [
   'album_placeholder',
   'artist_placeholder',
   'login_background',
+  'share_background',
 ]
 const TEXT_FIELDS = ['siteName', 'shortName', 'description']
 const COLOR_FIELDS = ['themeColor', 'backgroundColor', 'accentColor']
 const SELECT_FIELDS = ['defaultLayout']
-const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS, ...SELECT_FIELDS]
+const SHARE_COLOR_FIELDS = ['shareAccent', 'shareBackground']
+const SHARE_TEXT_FIELDS = ['shareHeading', 'shareFooter']
+const SHARE_BOOL_FIELD = 'shareHideCover'
+const FORM_FIELDS = [
+  ...TEXT_FIELDS,
+  ...COLOR_FIELDS,
+  ...SELECT_FIELDS,
+  ...SHARE_COLOR_FIELDS,
+  ...SHARE_TEXT_FIELDS,
+]
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 const DEFAULT_ACCENT = '#1ed760'
 const COLOR_DEFAULTS = { accentColor: DEFAULT_ACCENT }
 const FIELD_FALLBACKS = {
+  siteName: { _: 'Site name' },
+  shortName: { _: 'Short name' },
+  description: { _: 'Description' },
+  themeColor: { _: 'Theme color' },
+  backgroundColor: { _: 'Background color' },
   accentColor: { _: 'Accent color' },
   defaultLayout: { _: 'Default layout' },
+  shareAccent: { _: 'Share page accent color' },
+  shareBackground: { _: 'Share page background color' },
+  shareHeading: { _: 'Heading text' },
+  shareFooter: { _: 'Footer text' },
+  shareHideCover: { _: 'Hide cover art' },
+}
+const ASSET_FALLBACKS = {
+  share_background: {
+    label: 'Share page background',
+    help: 'Full-page image behind the shared player. Shown under the background colour if both are set.',
+  },
 }
 const LAYOUT_OPTIONS = [
   { value: '', key: 'default', text: 'Spotify-style (default)' },
@@ -57,6 +85,10 @@ const useStyles = makeStyles((theme) => ({
     columnGap: theme.spacing(2),
   },
   wide: { gridColumn: '1 / -1' },
+  sectionTitle: {
+    marginTop: theme.spacing(2),
+    marginBottom: theme.spacing(1),
+  },
   accentPreview: {
     display: 'flex',
     alignItems: 'center',
@@ -135,17 +167,22 @@ const isDarkColor = (hex) => {
   return 0.299 * r + 0.587 * g + 0.114 * b < 128
 }
 
-const textValues = (branding = {}) =>
-  FORM_FIELDS.reduce(
+const textValues = (branding = {}) => ({
+  ...FORM_FIELDS.reduce(
     (values, field) => ({ ...values, [field]: branding[field] || '' }),
     {},
-  )
+  ),
+  [SHARE_BOOL_FIELD]: Boolean(branding[SHARE_BOOL_FIELD]),
+})
 
 const AssetCard = ({ slot, asset, onUpload, onReset }) => {
   const translate = useTranslate()
   const classes = useStyles()
   const [busy, setBusy] = useState(false)
-  const label = translate(`siteconfig.branding.assets.${slot}`)
+  const fallback = ASSET_FALLBACKS[slot] || {}
+  const label = translate(`siteconfig.branding.assets.${slot}`, {
+    _: fallback.label || slot,
+  })
 
   const handleFile = (e) => {
     const file = e.target.files && e.target.files[0]
@@ -183,7 +220,9 @@ const AssetCard = ({ slot, asset, onUpload, onReset }) => {
           )}
         </div>
         <Typography variant="body2" color="textSecondary">
-          {translate(`siteconfig.branding.assetHelp.${slot}`)}
+          {translate(`siteconfig.branding.assetHelp.${slot}`, {
+            _: fallback.help || '',
+          })}
         </Typography>
       </CardContent>
       <CardActions>
@@ -266,6 +305,37 @@ const Branding = () => {
     ? form.accentColor
     : DEFAULT_ACCENT
 
+  // fallback: colour shown by the picker when the field is empty;
+  // placeholder: hint text shown in the field itself
+  const renderColorField = (field, fallback, placeholder) => {
+    const label = translate(
+      `siteconfig.branding.fields.${field}`,
+      FIELD_FALLBACKS[field],
+    )
+    return (
+      <div key={field} className={classes.colorRow}>
+        <TextField
+          fullWidth
+          margin="dense"
+          variant="outlined"
+          label={label}
+          placeholder={placeholder}
+          value={form[field]}
+          onChange={(e) => setField(field, e.target.value)}
+        />
+        <input
+          type="color"
+          aria-label={label}
+          className={classes.colorInput}
+          value={
+            HEX_COLOR.test(form[field]) ? form[field] : fallback || '#000000'
+          }
+          onChange={(e) => setField(field, e.target.value)}
+        />
+      </div>
+    )
+  }
+
   const handleSave = () => {
     setSaving(true)
     httpClient(BRANDING_URL, { method: 'PUT', body: JSON.stringify(form) })
@@ -342,40 +412,17 @@ const Branding = () => {
                   className={field === 'description' ? classes.wide : undefined}
                   multiline={field === 'description'}
                   rows={2}
-                  label={translate(`siteconfig.branding.fields.${field}`)}
+                  label={translate(
+                    `siteconfig.branding.fields.${field}`,
+                    FIELD_FALLBACKS[field],
+                  )}
                   value={form[field]}
                   onChange={(e) => setField(field, e.target.value)}
                 />
               ))}
-              {COLOR_FIELDS.map((field) => {
-                const label = translate(
-                  `siteconfig.branding.fields.${field}`,
-                  FIELD_FALLBACKS[field],
-                )
-                return (
-                  <div key={field} className={classes.colorRow}>
-                    <TextField
-                      fullWidth
-                      margin="dense"
-                      variant="outlined"
-                      label={label}
-                      value={form[field]}
-                      onChange={(e) => setField(field, e.target.value)}
-                    />
-                    <input
-                      type="color"
-                      aria-label={label}
-                      className={classes.colorInput}
-                      value={
-                        HEX_COLOR.test(form[field])
-                          ? form[field]
-                          : COLOR_DEFAULTS[field] || '#000000'
-                      }
-                      onChange={(e) => setField(field, e.target.value)}
-                    />
-                  </div>
-                )
-              })}
+              {COLOR_FIELDS.map((field) =>
+                renderColorField(field, COLOR_DEFAULTS[field]),
+              )}
               {SELECT_FIELDS.map((field) => (
                 <TextField
                   key={field}
@@ -402,6 +449,45 @@ const Branding = () => {
                   ))}
                 </TextField>
               ))}
+            </div>
+            <Typography variant="h6" className={classes.sectionTitle}>
+              {translate('siteconfig.branding.share.title', {
+                _: 'Share page',
+              })}
+            </Typography>
+            <div className={classes.fields}>
+              {SHARE_TEXT_FIELDS.map((field) => (
+                <TextField
+                  key={field}
+                  fullWidth
+                  margin="dense"
+                  variant="outlined"
+                  label={translate(
+                    `siteconfig.branding.fields.${field}`,
+                    FIELD_FALLBACKS[field],
+                  )}
+                  value={form[field]}
+                  onChange={(e) => setField(field, e.target.value)}
+                />
+              ))}
+              {renderColorField('shareAccent', accent, accent)}
+              {renderColorField('shareBackground', null, '')}
+              <FormControlLabel
+                className={classes.wide}
+                control={
+                  <Checkbox
+                    color="primary"
+                    checked={form[SHARE_BOOL_FIELD]}
+                    onChange={(e) =>
+                      setField(SHARE_BOOL_FIELD, e.target.checked)
+                    }
+                  />
+                }
+                label={translate(
+                  `siteconfig.branding.fields.${SHARE_BOOL_FIELD}`,
+                  FIELD_FALLBACKS[SHARE_BOOL_FIELD],
+                )}
+              />
             </div>
             <div className={classes.accentPreview}>
               <Typography variant="body2" color="textSecondary">

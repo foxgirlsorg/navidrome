@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
-import clsx from 'clsx'
 import { makeStyles } from '@material-ui/core/styles'
 import Slider from '@material-ui/core/Slider'
 import { GoMute, GoUnmute } from 'react-icons/go'
@@ -8,58 +7,49 @@ import { GoMute, GoUnmute } from 'react-icons/go'
 const LIGHT = '.react-jinke-music-player-main.light-theme &'
 const muted = { color: 'hsla(0,0%,100%,.6)', [LIGHT]: { color: '#444' } }
 
-// Sizes mirror the player's progress row, so both bars line up
+// A compact, centred control under the play buttons. The accent comes from
+// the share page (--share-accent), falling back to the original green.
 const useStyle = makeStyles({
   row: {
     order: -1,
     flex: '0 0 100%',
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
     // Doubled to beat the player's `li { padding: 0 }` reset
-    '&&': { padding: '10px 0 14px' },
-  },
-  side: {
-    width: 55,
-    display: 'inline-flex',
+    '&&': { padding: '6px 0 8px' },
   },
   button: {
     cursor: 'pointer',
     background: 'none',
     border: 0,
     padding: 0,
+    display: 'inline-flex',
     color: 'inherit',
-  },
-  mute: {
-    marginRight: 5,
-    ...muted,
-  },
-  level: {
-    marginLeft: 5,
-    justifyContent: 'flex-end',
-    fontSize: 12,
-    fontVariantNumeric: 'tabular-nums',
     ...muted,
   },
   slider: {
-    flex: '1 1 auto',
+    flex: '0 1 150px',
+    minWidth: 0,
     height: 4,
-    padding: '13px 0',
-    color: '#31c27c',
+    padding: '8px 0',
+    color: 'var(--share-accent, #31c27c)',
   },
   rail: {
-    height: 4,
+    height: 3,
     opacity: 1,
     backgroundColor: 'hsla(0,0%,100%,.6)',
     [LIGHT]: { backgroundColor: '#e9e9e9' },
   },
   track: {
-    height: 4,
+    height: 3,
   },
   thumb: {
-    width: 14,
-    height: 14,
-    marginTop: -5,
-    marginLeft: -7,
+    width: 12,
+    height: 12,
+    marginTop: -4.5,
+    marginLeft: -6,
     border: '2px solid #fff',
   },
 })
@@ -116,15 +106,12 @@ const VolumeControl = ({ initialVolume, onVolumeChange, onMutedChange }) => {
     <button
       ref={button}
       type="button"
-      className={clsx(
-        classes.button,
-        adjustable && [classes.side, classes.mute],
-      )}
+      className={classes.button}
       onClick={() => applyMuted(!isMuted)}
       title={label}
       aria-label={label}
     >
-      {silent ? <GoMute /> : <GoUnmute />}
+      {silent ? <GoMute size={18} /> : <GoUnmute size={18} />}
     </button>
   )
 
@@ -149,9 +136,6 @@ const VolumeControl = ({ initialVolume, onVolumeChange, onMutedChange }) => {
         step={0.01}
         aria-label="Volume"
       />
-      <span className={clsx(classes.side, classes.level)} aria-hidden="true">
-        {Math.round(level * 100)}%
-      </span>
     </li>
   )
 }

@@ -117,3 +117,20 @@ var _ = Describe("Storage", func() {
 		Expect(siteconfig.GetStorage().Endpoint).To(Equal("http://minio:9000"))
 	})
 })
+
+var _ = Describe("Share page style", func() {
+	BeforeEach(func() {
+		DeferCleanup(conf.SnapshotConfig())
+		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
+	})
+
+	It("falls back to the site accent and rejects bad colors", func() {
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "#112233"})).To(Succeed())
+		Expect(siteconfig.GetBranding().ShareStyle()["accent"]).To(Equal("#112233"))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ShareAccent: "#aabbcc", ShareHeading: "Hi"})).To(Succeed())
+		st := siteconfig.GetBranding().ShareStyle()
+		Expect(st["accent"]).To(Equal("#aabbcc"))
+		Expect(st["heading"]).To(Equal("Hi"))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ShareBackground: "red"})).ToNot(Succeed())
+	})
+})

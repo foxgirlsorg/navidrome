@@ -1,7 +1,13 @@
 import ReactJkMusicPlayer from 'navidrome-music-player'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
 import config, { shareInfo } from '../config'
-import { shareCoverUrl, shareDownloadUrl, shareStreamUrl } from '../utils'
+import {
+  baseUrl,
+  shareCoverUrl,
+  shareDownloadUrl,
+  shareStreamUrl,
+} from '../utils'
 import VolumeControl from './VolumeControl'
 
 import { makeStyles } from '@material-ui/core/styles'
@@ -11,9 +17,77 @@ import { makeStyles } from '@material-ui/core/styles'
 export const DOWNLOAD_FEEDBACK_MS = 5000
 
 const VOLUME_KEY = 'shareVolume'
+const DEFAULT_ACCENT = '#1ed760'
+
+// Same lookup as Login.jsx: an uploaded branding asset, if any
+const brandingAsset = (slot) =>
+  config.brandingAssets && config.brandingAssets[slot]
+    ? baseUrl('/app/' + config.brandingAssets[slot])
+    : ''
+
+// Page and player share one surface: the custom colour, with the uploaded
+// image covering it when there is one
+const surface = {
+  backgroundColor: (props) => props.bgColor || undefined,
+  backgroundImage: (props) => props.bgImage || undefined,
+  backgroundSize: 'cover',
+  backgroundPosition: 'center',
+  backgroundRepeat: 'no-repeat',
+}
 
 const useStyle = makeStyles({
+  page: {
+    ...surface,
+    position: 'relative',
+    height: '100%',
+  },
+  text: {
+    position: 'fixed',
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    margin: 0,
+    padding: '0 16px',
+    textAlign: 'center',
+    pointerEvents: 'none',
+    color: '#fff',
+    '@media (prefers-color-scheme: light)': { color: '#222' },
+  },
+  heading: {
+    top: 12,
+    fontSize: 20,
+    lineHeight: 1.3,
+    fontWeight: 600,
+  },
+  footer: {
+    bottom: 8,
+    fontSize: 12,
+    lineHeight: 1.4,
+    opacity: 0.6,
+  },
   player: {
+    '& .react-jinke-music-player-mobile, & .react-jinke-music-player-main':
+      surface,
+    // Leave room for the heading and footer so they never sit on the player
+    '& .react-jinke-music-player-mobile': {
+      boxSizing: 'border-box',
+      paddingTop: (props) => (props.heading ? 44 : undefined),
+      paddingBottom: (props) => (props.footer ? 28 : undefined),
+    },
+    '& .react-jinke-music-player-mobile-cover': {
+      display: (props) => props.hideCover && 'none',
+    },
+    // Accent: the player's progress and play highlights, and the volume slider
+    '& .rc-slider-track': {
+      backgroundColor: 'var(--share-accent, ' + DEFAULT_ACCENT + ')',
+    },
+    '& .rc-slider-handle': {
+      borderColor: 'var(--share-accent, ' + DEFAULT_ACCENT + ')',
+    },
+    '& .music-player-panel .playing, & .music-player-panel .playing .audio-name':
+      {
+        color: 'var(--share-accent, ' + DEFAULT_ACCENT + ')',
+      },
     '& .group .next-audio': {
       pointerEvents: (props) => props.single && 'none',
       opacity: (props) => props.single && 0.65,
@@ -56,12 +130,25 @@ const SharePlayer = () => {
   )
   const timer = useRef(null)
   const player = useRef(null)
+  const style = config.shareStyle || {}
+  const accent = style.accent || DEFAULT_ACCENT
+  const bgColor = style.background || ''
+  const bgImage = bgColor ? '' : brandingAsset('share_background')
   const classes = useStyle({
     single: shareInfo?.tracks.length === 1,
     downloading,
+    hideCover: Boolean(style.hideCover),
+    heading: Boolean(style.heading),
+    footer: Boolean(style.footer),
+    bgColor,
+    bgImage: bgImage && `url("${bgImage}")`,
   })
 
   useEffect(() => () => clearTimeout(timer.current), [])
+  // The player renders outside this wrapper, so the accent goes on the root
+  useEffect(() => {
+    document.documentElement.style.setProperty('--share-accent', accent)
+  }, [accent])
 
   const list = shareInfo?.tracks.map((s) => {
     return {
@@ -126,12 +213,20 @@ const SharePlayer = () => {
     ),
   }
   return (
-    <ReactJkMusicPlayer
-      {...options}
-      ref={player}
-      className={classes.player}
-      customDownloader={customDownloader}
-    />
+    <div className={classes.page} style={{ '--share-accent': accent }}>
+      {style.heading && (
+        <h1 className={clsx(classes.text, classes.heading)}>{style.heading}</h1>
+      )}
+      <ReactJkMusicPlayer
+        {...options}
+        ref={player}
+        className={classes.player}
+        customDownloader={customDownloader}
+      />
+      {style.footer && (
+        <p className={clsx(classes.text, classes.footer)}>{style.footer}</p>
+      )}
+    </div>
   )
 }
 

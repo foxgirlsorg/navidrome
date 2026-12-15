@@ -20,11 +20,12 @@ const (
 	SlotAlbumPlaceholder  = "album_placeholder"
 	SlotArtistPlaceholder = "artist_placeholder"
 	SlotLoginBackground   = "login_background"
+	SlotShareBackground   = "share_background"
 
 	MaxAssetSize = 8 << 20
 )
 
-var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground}
+var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground, SlotShareBackground}
 
 // SVG is not accepted: it can carry script and would be served from the app's own origin.
 var allowedAssetTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/gif": true}
@@ -46,8 +47,14 @@ type Branding struct {
 	// AccentColor drives the highlight colour of the Spotify-style layout.
 	AccentColor string `json:"accentColor,omitempty"`
 	// DefaultLayout is "spotify" or "classic"; users can still pick their own.
-	DefaultLayout string           `json:"defaultLayout,omitempty"`
-	Assets        map[string]Asset `json:"assets,omitempty"`
+	DefaultLayout string `json:"defaultLayout,omitempty"`
+	// Share* style the public share page; empty values keep its defaults.
+	ShareAccent     string           `json:"shareAccent,omitempty"`
+	ShareBackground string           `json:"shareBackground,omitempty"`
+	ShareHeading    string           `json:"shareHeading,omitempty"`
+	ShareFooter     string           `json:"shareFooter,omitempty"`
+	ShareHideCover  bool             `json:"shareHideCover,omitempty"`
+	Assets          map[string]Asset `json:"assets,omitempty"`
 }
 
 const (
@@ -98,13 +105,16 @@ func UpdateBranding(b Branding) error {
 	if b.DefaultLayout != "" && b.DefaultLayout != LayoutSpotify && b.DefaultLayout != LayoutClassic {
 		return errors.New("default layout must be spotify or classic")
 	}
-	for _, c := range []string{b.ThemeColor, b.BackgroundColor, b.AccentColor} {
+	for _, c := range []string{b.ThemeColor, b.BackgroundColor, b.AccentColor, b.ShareAccent, b.ShareBackground} {
 		if c != "" && !colorRegex.MatchString(c) {
 			return fmt.Errorf("invalid color %q, use a hex value like #5b5fd5", c)
 		}
 	}
 	if len(b.SiteName) > 64 || len(b.ShortName) > 32 || len(b.Description) > 300 {
 		return errors.New("site name, short name or description is too long")
+	}
+	if len(b.ShareHeading) > 120 || len(b.ShareFooter) > 300 {
+		return errors.New("share heading or footer is too long")
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -209,4 +219,19 @@ func (b Branding) Layout() string {
 		return LayoutClassic
 	}
 	return LayoutSpotify
+}
+
+// ShareStyle is what the public share page reads; the accent falls back to the site accent.
+func (b Branding) ShareStyle() map[string]any {
+	accent := b.ShareAccent
+	if accent == "" {
+		accent = b.Accent()
+	}
+	return map[string]any{
+		"accent":     accent,
+		"background": b.ShareBackground,
+		"heading":    b.ShareHeading,
+		"footer":     b.ShareFooter,
+		"hideCover":  b.ShareHideCover,
+	}
 }
