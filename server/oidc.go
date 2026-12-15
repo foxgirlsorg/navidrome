@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -99,6 +100,9 @@ func oauth2Config(ctx context.Context, p siteconfig.Provider) (*oauth2.Config, *
 	}
 	if s := strings.Fields(p.Scopes); len(s) > 0 {
 		cfg.Scopes = s
+	} else if root, _, _ := strings.Cut(p.AdminClaim, "."); root == "groups" && p.Type == siteconfig.ProviderOIDC {
+		// Most providers only release group membership when asked for the scope.
+		cfg.Scopes = append(cfg.Scopes, "groups")
 	}
 	return cfg, oidcProvider, nil
 }
@@ -261,15 +265,39 @@ func claimString(claims map[string]any, key string) string {
 	return ""
 }
 
-func claimContains(claims map[string]any, key, value string) bool {
-	switch v := claims[key].(type) {
+// claimValues reads a claim by name or dotted path (e.g. "realm_access.roles") as a list of strings.
+func claimValues(claims map[string]any, path string) ([]string, bool) {
+	var cur any = claims
+	for _, part := range strings.Split(path, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		if cur, ok = m[part]; !ok {
+			return nil, false
+		}
+	}
+	switch v := cur.(type) {
 	case string:
-		return v == value
+		return strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' }), true
 	case []any:
+		out := make([]string, 0, len(v))
 		for _, e := range v {
-			if s, ok := e.(string); ok && s == value {
-				return true
+			if s, ok := e.(string); ok {
+				out = append(out, s)
 			}
+		}
+		return out, true
+	}
+	return nil, false
+}
+
+// claimMatches reports whether the claim holds any of the comma-separated wanted values.
+func claimMatches(claims map[string]any, path, wanted string) bool {
+	have, _ := claimValues(claims, path)
+	for _, w := range strings.Split(wanted, ",") {
+		if w = strings.TrimSpace(w); w != "" && slices.Contains(have, w) {
+			return true
 		}
 	}
 	return false
@@ -356,8 +384,9 @@ func (f *oidcFlows) resolveUser(ctx context.Context, p siteconfig.Provider, clai
 	if err := siteconfig.LinkIdentity(p.ID, subject, user.ID); err != nil {
 		return nil, err
 	}
-	if p.AdminClaim != "" {
-		if want := claimContains(claims, p.AdminClaim, p.AdminValue); want != user.IsAdmin {
+	// A missing claim means the provider did not release it (no scope, no consent): leave the role alone.
+	if _, present := claimValues(claims, p.AdminClaim); p.AdminClaim != "" && present {
+		if want := claimMatches(claims, p.AdminClaim, p.AdminValue); want != user.IsAdmin {
 			user.IsAdmin = want
 			if err := repo.Put(ctx, user); err != nil {
 				return nil, err
