@@ -102,7 +102,7 @@ var _ = Describe("Storage", func() {
 
 	It("keeps the stored secret when the mask comes back and validates the endpoint", func() {
 		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "ftp://x"})).ToNot(Succeed())
-		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000/", AccessKey: "k", SecretKey: "s3cret"})).To(Succeed())
+		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000/", Bucket: "music/", AccessKey: "k", SecretKey: "s3cret"})).To(Succeed())
 		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000", AccessKey: "k", SecretKey: siteconfig.SecretMask, PathStyle: true})).To(Succeed())
 		st := siteconfig.GetStorage()
 		Expect(st.SecretKey).To(Equal("s3cret"))

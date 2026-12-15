@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/core/siteconfig"
+	"github.com/navidrome/navidrome/core/storage/s3"
 )
 
 // addSiteConfigRoute exposes the settings edited from the admin panel. Admin only.
@@ -90,6 +91,17 @@ func (api *Router) addAdminSettingsRoute(r chi.Router) {
 func (api *Router) addStorageRoute(r chi.Router) {
 	r.Get("/siteconfig/storage", func(w http.ResponseWriter, _ *http.Request) {
 		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetStorage().Redacted())
+	})
+	r.Get("/siteconfig/storage/folders", func(w http.ResponseWriter, req *http.Request) {
+		folders, err := s3.Folders(req.Context(), req.URL.Query().Get("prefix"))
+		if err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		if folders == nil {
+			folders = []string{}
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, map[string]any{"folders": folders})
 	})
 	r.Put("/siteconfig/storage", func(w http.ResponseWriter, req *http.Request) {
 		var st siteconfig.Storage

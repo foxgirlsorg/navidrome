@@ -15,9 +15,18 @@ import SaveIcon from '@material-ui/icons/Save'
 // eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
 import config from '../config'
+import FolderPicker from './FolderPicker'
 
 const STORAGE_URL = '/api/siteconfig/storage'
 const SECRET_PLACEHOLDER = '********'
+const CONNECTION_KEYS = [
+  'endpoint',
+  'bucket',
+  'region',
+  'accessKey',
+  'secretKey',
+  'pathStyle',
+]
 
 const TEXT_FIELDS = [
   {
@@ -25,6 +34,13 @@ const TEXT_FIELDS = [
     label: 'Endpoint',
     placeholder: 'https://s3.eu-west-1.amazonaws.com or http://minio:9000',
     wide: true,
+  },
+  {
+    name: 'bucket',
+    label: 'Bucket',
+    placeholder: 'my-music-bucket',
+    required: true,
+    helper: 'The one bucket to use. Navidrome never lists your buckets.',
   },
   { name: 'region', label: 'Region', placeholder: 'us-east-1' },
   { name: 'accessKey', label: 'Access key' },
@@ -51,6 +67,7 @@ const errorMessage = (e) => (e && e.body && e.body.error) || e.message
 
 const toForm = (storage = {}) => ({
   endpoint: storage.endpoint || '',
+  bucket: storage.bucket || '',
   region: storage.region || '',
   accessKey: storage.accessKey || '',
   secretKey: storage.secretKey || '',
@@ -66,6 +83,7 @@ const Storage = () => {
   const isAdmin = permissions === 'admin'
 
   const [form, setForm] = useState(() => toForm())
+  const [saved, setSaved] = useState(() => toForm())
   const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -78,6 +96,7 @@ const Storage = () => {
     httpClient(STORAGE_URL)
       .then(({ json }) => {
         setForm(toForm(json))
+        setSaved(toForm(json))
         setReady(true)
       })
       .catch((e) =>
@@ -109,6 +128,10 @@ const Storage = () => {
   const setField = (field, value) =>
     setForm((values) => ({ ...values, [field]: value }))
 
+  const connectionDirty = CONNECTION_KEYS.some(
+    (key) => form[key] !== saved[key],
+  )
+
   const handleSave = () => {
     setSaving(true)
     const body = {
@@ -118,6 +141,7 @@ const Storage = () => {
     httpClient(STORAGE_URL, { method: 'PUT', body: JSON.stringify(body) })
       .then(({ json }) => {
         setForm(toForm(json))
+        setSaved(toForm(json))
         notify(
           translate('siteconfig.storage.saved', {
             _: 'Storage settings saved',
@@ -179,10 +203,17 @@ const Storage = () => {
                   variant="outlined"
                   type={field.type || 'text'}
                   className={field.wide ? classes.wide : undefined}
+                  required={!!field.required}
                   label={translate(`siteconfig.storage.fields.${field.name}`, {
                     _: field.label,
                   })}
                   placeholder={field.placeholder}
+                  helperText={
+                    field.helper &&
+                    translate('siteconfig.storage.bucketHelp', {
+                      _: field.helper,
+                    })
+                  }
                   value={form[field.name]}
                   onChange={(e) => setField(field.name, e.target.value)}
                 />
@@ -232,6 +263,10 @@ const Storage = () => {
                 _: 'To use it, add a library in Admin > Libraries with a path like s3://my-bucket/optional/prefix. Scans read tags straight from the bucket; playing a track downloads it into the cache first.',
               })}
             </Typography>
+            <FolderPicker
+              bucket={saved.bucket}
+              disabled={!saved.bucket || connectionDirty}
+            />
           </>
         ) : null}
       </CardContent>

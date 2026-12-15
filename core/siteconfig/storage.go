@@ -14,6 +14,8 @@ type Storage struct {
 	Region    string `json:"region"`
 	AccessKey string `json:"accessKey"`
 	SecretKey string `json:"secretKey"`
+	// Bucket is the one bucket Navidrome uses; folders inside it are picked in the admin panel.
+	Bucket string `json:"bucket"`
 	// PathStyle addresses buckets as endpoint/bucket (MinIO, Ceph, most self-hosted stores).
 	PathStyle bool `json:"pathStyle"`
 	// CacheMB caps the local cache of files fetched for playback. Zero means 2048.
@@ -47,6 +49,10 @@ func UpdateStorage(s Storage) error {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return errors.New("endpoint must be a http:// or https:// URL")
 		}
+	}
+	s.Bucket = strings.Trim(strings.TrimSpace(s.Bucket), "/")
+	if strings.ContainsAny(s.Bucket, " /\\") {
+		return errors.New("bucket must be a bucket name, not a path")
 	}
 	if s.CacheMB < 0 {
 		return errors.New("cache size cannot be negative")
