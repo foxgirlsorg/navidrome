@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/navidrome/navidrome/conf"
@@ -22,11 +23,12 @@ const (
 	SlotArtistPlaceholder = "artist_placeholder"
 	SlotLoginBackground   = "login_background"
 	SlotShareBackground   = "share_background"
+	SlotShareLogo         = "share_logo"
 
 	MaxAssetSize = 8 << 20
 )
 
-var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground, SlotShareBackground}
+var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground, SlotShareBackground, SlotShareLogo}
 
 // allowedAssetTypes lists the accepted image types. SVG is not accepted: it can carry script and would be served from the app's own origin.
 var allowedAssetTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/gif": true}
@@ -50,13 +52,18 @@ type Branding struct {
 	// DefaultLayout is "spotify" or "classic"; users can still pick their own.
 	DefaultLayout string `json:"defaultLayout,omitempty"`
 	// Share* style the public share page; empty values keep its defaults.
-	ShareAccent     string           `json:"shareAccent,omitempty"`
-	ShareBackground string           `json:"shareBackground,omitempty"`
-	ShareHeading    string           `json:"shareHeading,omitempty"`
-	ShareFooter     string           `json:"shareFooter,omitempty"`
-	ShareHideCover  bool             `json:"shareHideCover,omitempty"`
-	Assets          map[string]Asset `json:"assets,omitempty"`
+	ShareAccent     string `json:"shareAccent,omitempty"`
+	ShareBackground string `json:"shareBackground,omitempty"`
+	ShareHeading    string `json:"shareHeading,omitempty"`
+	ShareFooter     string `json:"shareFooter,omitempty"`
+	ShareHideCover  bool   `json:"shareHideCover,omitempty"`
+	// ShareCSS and LoginCSS are admin-written stylesheets applied on top of those pages.
+	ShareCSS string           `json:"shareCss,omitempty"`
+	LoginCSS string           `json:"loginCss,omitempty"`
+	Assets   map[string]Asset `json:"assets,omitempty"`
 }
+
+const maxCustomCSS = 20000
 
 const (
 	LayoutSpotify = "spotify"
@@ -111,6 +118,14 @@ func UpdateBranding(b Branding) error {
 	}
 	if len(b.ShareHeading) > 120 || len(b.ShareFooter) > 300 {
 		return errors.New("share heading or footer is too long")
+	}
+	for _, css := range []string{b.ShareCSS, b.LoginCSS} {
+		if len(css) > maxCustomCSS {
+			return errors.New("custom CSS is too long")
+		}
+		if strings.Contains(strings.ToLower(css), "</style") {
+			return errors.New("custom CSS must not contain a closing style tag")
+		}
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -229,5 +244,6 @@ func (b Branding) ShareStyle() map[string]any {
 		"heading":    b.ShareHeading,
 		"footer":     b.ShareFooter,
 		"hideCover":  b.ShareHideCover,
+		"css":        b.ShareCSS,
 	}
 }

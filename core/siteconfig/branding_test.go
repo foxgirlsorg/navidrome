@@ -134,3 +134,14 @@ var _ = Describe("Share page style", func() {
 		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ShareBackground: "red"})).ToNot(Succeed())
 	})
 })
+
+var _ = Describe("custom CSS validation", func() {
+	It("rejects a stylesheet that tries to close the style tag", func() {
+		err := siteconfig.UpdateBranding(siteconfig.Branding{ShareCSS: "a{} </STYLE><script>x</script>"})
+		Expect(err).To(HaveOccurred())
+	})
+	It("rejects an oversized stylesheet", func() {
+		err := siteconfig.UpdateBranding(siteconfig.Branding{LoginCSS: strings.Repeat("a", 20001)})
+		Expect(err).To(HaveOccurred())
+	})
+})
