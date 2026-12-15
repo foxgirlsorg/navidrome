@@ -1,0 +1,185 @@
+package siteconfig
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"time"
+
+	"github.com/navidrome/navidrome/conf"
+)
+
+// Asset slots administrators can replace.
+const (
+	SlotLogo              = "logo"
+	SlotIcon              = "icon"
+	SlotAlbumPlaceholder  = "album_placeholder"
+	SlotArtistPlaceholder = "artist_placeholder"
+	SlotLoginBackground   = "login_background"
+
+	MaxAssetSize = 8 << 20
+)
+
+var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground}
+
+// SVG is not accepted: it can carry script and would be served from the app's own origin.
+var allowedAssetTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/gif": true}
+
+var colorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
+
+type Asset struct {
+	ContentType string `json:"contentType"`
+	UpdatedAt   int64  `json:"updatedAt"`
+}
+
+// Branding customises how the server presents itself. Empty text fields keep the built-in defaults.
+type Branding struct {
+	SiteName        string           `json:"siteName,omitempty"`
+	ShortName       string           `json:"shortName,omitempty"`
+	Description     string           `json:"description,omitempty"`
+	ThemeColor      string           `json:"themeColor,omitempty"`
+	BackgroundColor string           `json:"backgroundColor,omitempty"`
+	Assets          map[string]Asset `json:"assets,omitempty"`
+}
+
+const (
+	DefaultSiteName    = "Navidrome"
+	DefaultDescription = "Navidrome, an open source web-based music collection server and streamer"
+)
+
+// Name is the configured site name or the default.
+func (b Branding) Name() string {
+	if b.SiteName != "" {
+		return b.SiteName
+	}
+	return DefaultSiteName
+}
+
+func (b Branding) Short() string {
+	if b.ShortName != "" {
+		return b.ShortName
+	}
+	return b.Name()
+}
+
+func (b Branding) Desc() string {
+	if b.Description != "" {
+		return b.Description
+	}
+	return DefaultDescription
+}
+
+func GetBranding() Branding { return Get().Branding }
+
+// ValidSlot reports whether slot names a replaceable asset.
+func ValidSlot(slot string) bool {
+	for _, s := range assetSlots {
+		if s == slot {
+			return true
+		}
+	}
+	return false
+}
+
+// UpdateBranding replaces the text settings, leaving uploaded assets untouched.
+func UpdateBranding(b Branding) error {
+	for _, c := range []string{b.ThemeColor, b.BackgroundColor} {
+		if c != "" && !colorRegex.MatchString(c) {
+			return fmt.Errorf("invalid color %q, use a hex value like #5b5fd5", c)
+		}
+	}
+	if len(b.SiteName) > 64 || len(b.ShortName) > 32 || len(b.Description) > 300 {
+		return errors.New("site name, short name or description is too long")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	cfg, err := load()
+	if err != nil {
+		return err
+	}
+	b.Assets = cfg.Branding.Assets
+	cfg.Branding = b
+	return save(cfg)
+}
+
+func assetPath(slot string) string {
+	return filepath.Join(conf.Server().DataFolder.String(), "branding", slot)
+}
+
+// SetAsset stores an uploaded image for slot, rejecting anything that is not a raster image.
+func SetAsset(slot string, r io.Reader) error {
+	if !ValidSlot(slot) {
+		return errors.New("unknown asset slot")
+	}
+	data, err := io.ReadAll(io.LimitReader(r, MaxAssetSize+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > MaxAssetSize {
+		return errors.New("image is too large")
+	}
+	ct := http.DetectContentType(data)
+	if !allowedAssetTypes[ct] {
+		return errors.New("unsupported image type, use PNG, JPEG, WebP or GIF")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	cfg, err := load()
+	if err != nil {
+		return err
+	}
+	p := assetPath(slot)
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(p, data, 0o600); err != nil {
+		return err
+	}
+	if cfg.Branding.Assets == nil {
+		cfg.Branding.Assets = map[string]Asset{}
+	}
+	cfg.Branding.Assets[slot] = Asset{ContentType: ct, UpdatedAt: time.Now().UnixMilli()}
+	return save(cfg)
+}
+
+// DeleteAsset restores the built-in image for slot.
+func DeleteAsset(slot string) error {
+	if !ValidSlot(slot) {
+		return errors.New("unknown asset slot")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	cfg, err := load()
+	if err != nil {
+		return err
+	}
+	delete(cfg.Branding.Assets, slot)
+	_ = os.Remove(assetPath(slot))
+	return save(cfg)
+}
+
+// OpenAsset opens the custom image for slot, if one was uploaded.
+func OpenAsset(slot string) (io.ReadCloser, Asset, bool) {
+	a, ok := Get().Branding.Assets[slot]
+	if !ok {
+		return nil, Asset{}, false
+	}
+	f, err := os.Open(assetPath(slot))
+	if err != nil {
+		return nil, Asset{}, false
+	}
+	return f, a, true
+}
+
+// AssetURLs maps slot to a cache-busted path (relative to the UI root) for each uploaded asset.
+func AssetURLs() map[string]string {
+	out := map[string]string{}
+	for slot, a := range Get().Branding.Assets {
+		out[slot] = fmt.Sprintf("branding/%s?v=%d", slot, a.UpdatedAt)
+	}
+	return out
+}

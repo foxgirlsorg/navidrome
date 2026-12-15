@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/navidrome/navidrome/core/siteconfig"
 	"io"
 	"os"
 	"time"
@@ -365,6 +366,13 @@ func placeholderImage(kind model.Kind) *Image {
 	path := consts.PlaceholderAlbumArt
 	if kind == model.KindArtistArtwork {
 		path = consts.PlaceholderArtistArt
+	}
+	slot := siteconfig.SlotAlbumPlaceholder
+	if kind == model.KindArtistArtwork {
+		slot = siteconfig.SlotArtistPlaceholder
+	}
+	if custom, _, ok := siteconfig.OpenAsset(slot); ok {
+		return &Image{ReadCloser: custom, Placeholder: true}
 	}
 	r, _ := resources.FS().Open(path)
 	return &Image{ReadCloser: r, Placeholder: true}

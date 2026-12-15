@@ -27,3 +27,41 @@ func (api *Router) addSiteConfigRoute(r chi.Router) {
 		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.Get().Redacted())
 	})
 }
+
+// addBrandingRoute lets admins edit names/colours and upload replacement images.
+func (api *Router) addBrandingRoute(r chi.Router) {
+	r.Put("/siteconfig/branding", func(w http.ResponseWriter, req *http.Request) {
+		var b siteconfig.Branding
+		if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<20)).Decode(&b); err != nil {
+			_ = rest.RespondWithError(w, http.StatusBadRequest, "invalid request payload")
+			return
+		}
+		if err := siteconfig.UpdateBranding(b); err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetBranding())
+	})
+	r.Post("/siteconfig/branding/asset/{slot}", func(w http.ResponseWriter, req *http.Request) {
+		slot := chi.URLParam(req, "slot")
+		req.Body = http.MaxBytesReader(w, req.Body, siteconfig.MaxAssetSize+(1<<20))
+		file, _, err := req.FormFile("file")
+		if err != nil {
+			_ = rest.RespondWithError(w, http.StatusBadRequest, "missing file")
+			return
+		}
+		defer file.Close()
+		if err := siteconfig.SetAsset(slot, file); err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetBranding())
+	})
+	r.Delete("/siteconfig/branding/asset/{slot}", func(w http.ResponseWriter, req *http.Request) {
+		if err := siteconfig.DeleteAsset(chi.URLParam(req, "slot")); err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetBranding())
+	})
+}

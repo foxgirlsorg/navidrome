@@ -1,0 +1,58 @@
+package siteconfig_test
+
+import (
+	"bytes"
+	"io"
+
+	"github.com/navidrome/navidrome/conf"
+	"github.com/navidrome/navidrome/core/siteconfig"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var pngHeader = []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0}
+
+var _ = Describe("branding", func() {
+	BeforeEach(func() {
+		DeferCleanup(conf.SnapshotConfig())
+		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
+	})
+
+	It("falls back to defaults and validates input", func() {
+		Expect(siteconfig.GetBranding().Name()).To(Equal("Navidrome"))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Fox Tunes", ThemeColor: "#ff8800"})).To(Succeed())
+		b := siteconfig.GetBranding()
+		Expect(b.Name()).To(Equal("Fox Tunes"))
+		Expect(b.Short()).To(Equal("Fox Tunes"))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ThemeColor: "red; x"})).ToNot(Succeed())
+	})
+
+	It("stores, serves and removes uploaded images", func() {
+		Expect(siteconfig.SetAsset("logo", bytes.NewReader(pngHeader))).To(Succeed())
+		f, a, ok := siteconfig.OpenAsset("logo")
+		Expect(ok).To(BeTrue())
+		Expect(a.ContentType).To(Equal("image/png"))
+		data, _ := io.ReadAll(f)
+		_ = f.Close()
+		Expect(data).To(Equal(pngHeader))
+		Expect(siteconfig.AssetURLs()).To(HaveKey("logo"))
+
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "X"})).To(Succeed())
+		Expect(siteconfig.GetBranding().Assets).To(HaveKey("logo"), "text edits must not drop assets")
+
+		Expect(siteconfig.DeleteAsset("logo")).To(Succeed())
+		_, _, ok = siteconfig.OpenAsset("logo")
+		Expect(ok).To(BeFalse())
+	})
+
+	It("rejects non-raster uploads and unknown slots", func() {
+		Expect(siteconfig.SetAsset("logo", bytes.NewReader([]byte("<svg onload=alert(1)/>")))).ToNot(Succeed())
+		Expect(siteconfig.SetAsset("../etc", bytes.NewReader(pngHeader))).ToNot(Succeed())
+	})
+
+	It("keeps branding when providers are saved", func() {
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Keep"})).To(Succeed())
+		Expect(siteconfig.Update(siteconfig.Config{})).To(Succeed())
+		Expect(siteconfig.GetBranding().SiteName).To(Equal("Keep"))
+	})
+})

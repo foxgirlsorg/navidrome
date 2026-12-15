@@ -41,6 +41,7 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share) http.Handl
 			http.NotFound(w, r)
 			return
 		}
+		branding := siteconfig.GetBranding()
 		appConfig := map[string]any{
 			"version":                   consts.Version,
 			"firstTime":                 firstTime,
@@ -88,6 +89,8 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share) http.Handl
 			"pluginsEnabled":            conf.Server().Plugins.Enabled,
 			"extAuthLogoutURL":          conf.Server().ExtAuth.LogoutURL,
 			"authProviders":             siteconfig.PublicProviders(),
+			"siteName":                  branding.Name(),
+			"brandingAssets":            siteconfig.AssetURLs(),
 		}
 		if strings.HasPrefix(conf.Server().UILoginBackgroundURL, "/") {
 			appConfig["loginBackgroundURL"] = path.Join(conf.Server().BasePath, conf.Server().UILoginBackgroundURL)
@@ -111,6 +114,7 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share) http.Handl
 		data := map[string]any{
 			"AppConfig": string(appConfigJson),
 			"Version":   version,
+			"SiteName":  branding.Name(),
 		}
 		addShareData(r, data, shareInfo)
 
