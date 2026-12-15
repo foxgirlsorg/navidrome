@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"strings"
 
 	"github.com/navidrome/navidrome/conf"
@@ -440,7 +441,11 @@ func (s *deciderService) ensureProbed(ctx context.Context, mf *model.MediaFile) 
 		return nil, nil
 	}
 
-	result, err := s.ff.ProbeAudioStream(ctx, mf.AbsolutePath())
+	probePath, err := s3.LocalPath(ctx, mf.LibraryPath, mf.Path)
+	if err != nil {
+		return nil, fmt.Errorf("locating media file %s: %w", mf.ID, err)
+	}
+	result, err := s.ff.ProbeAudioStream(ctx, probePath)
 	if err != nil {
 		return nil, fmt.Errorf("probing media file %s: %w", mf.ID, err)
 	}

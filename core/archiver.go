@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"io"
 	"net/http"
 	"os"
@@ -261,13 +262,15 @@ func (a *archiver) resolveRequest(ctx context.Context, mf *model.MediaFile, form
 }
 
 func (a *archiver) addFileToZip(ctx context.Context, z *zip.Writer, mf model.MediaFile, req stream.Request, filename string) error {
-	path := mf.AbsolutePath()
+	path, err := s3.LocalPath(ctx, mf.LibraryPath, mf.Path)
+	if err != nil {
+		return err
+	}
 
 	// Open the source before writing the zip entry header so a rejection
 	// (limiter, missing file, etc.) does not leave an empty entry in the
 	// archive.
 	var r io.ReadCloser
-	var err error
 	if req.Format != "raw" {
 		r, err = a.ms.NewStream(ctx, &mf, req)
 	} else {

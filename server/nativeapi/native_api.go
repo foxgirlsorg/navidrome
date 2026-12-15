@@ -97,6 +97,7 @@ func (api *Router) routes() http.Handler {
 			api.addConfigRoute(r)
 			api.addSiteConfigRoute(r)
 			api.addBrandingRoute(r)
+			api.addStorageRoute(r)
 			api.addAdminSettingsRoute(r)
 			api.addUserLibraryRoute(r)
 			api.addPluginRoute(r)

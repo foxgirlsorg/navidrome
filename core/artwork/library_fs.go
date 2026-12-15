@@ -2,6 +2,7 @@ package artwork
 
 import (
 	"context"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,9 @@ type libraryView struct {
 func (v libraryView) Abs(rel string) string {
 	if rel == "" {
 		return ""
+	}
+	if s3.IsS3Path(v.absRoot) {
+		return strings.TrimRight(v.absRoot, "/") + "/" + filepath.ToSlash(rel)
 	}
 	return filepath.Join(v.absRoot, rel)
 }

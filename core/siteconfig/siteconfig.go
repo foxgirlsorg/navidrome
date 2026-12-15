@@ -52,6 +52,7 @@ type Provider struct {
 type Config struct {
 	Providers []Provider `json:"providers"`
 	Branding  Branding   `json:"branding"`
+	Storage   Storage    `json:"storage"`
 }
 
 var (
@@ -103,7 +104,7 @@ func Get() Config {
 
 // Redacted returns cfg with secrets replaced by a mask.
 func (c Config) Redacted() Config {
-	out := Config{Providers: make([]Provider, len(c.Providers)), Branding: c.Branding}
+	out := Config{Providers: make([]Provider, len(c.Providers)), Branding: c.Branding, Storage: c.Storage.Redacted()}
 	for i, p := range c.Providers {
 		if p.ClientSecret != "" {
 			p.ClientSecret = SecretMask
@@ -150,6 +151,7 @@ func Update(cfg Config) error {
 		return err
 	}
 	cfg.Branding = old.Branding
+	cfg.Storage = old.Storage
 	secrets := map[string]string{}
 	for _, p := range old.Providers {
 		secrets[p.ID] = p.ClientSecret

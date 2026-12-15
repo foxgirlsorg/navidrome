@@ -85,3 +85,22 @@ func (api *Router) addAdminSettingsRoute(r chi.Router) {
 		_ = rest.RespondWithJSON(w, http.StatusOK, conf.AdminSettings())
 	})
 }
+
+// addStorageRoute edits the S3-compatible object storage connection used by s3:// libraries.
+func (api *Router) addStorageRoute(r chi.Router) {
+	r.Get("/siteconfig/storage", func(w http.ResponseWriter, _ *http.Request) {
+		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetStorage().Redacted())
+	})
+	r.Put("/siteconfig/storage", func(w http.ResponseWriter, req *http.Request) {
+		var st siteconfig.Storage
+		if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 1<<20)).Decode(&st); err != nil {
+			_ = rest.RespondWithError(w, http.StatusBadRequest, "invalid request payload")
+			return
+		}
+		if err := siteconfig.UpdateStorage(st); err != nil {
+			_ = rest.RespondWithError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		_ = rest.RespondWithJSON(w, http.StatusOK, siteconfig.GetStorage().Redacted())
+	})
+}

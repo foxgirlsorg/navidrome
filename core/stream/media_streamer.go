@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"io"
 	"mime"
 	"net/http"
@@ -81,7 +82,10 @@ func (ms *mediaStreamer) NewStream(ctx context.Context, mf *model.MediaFile, req
 		bitRate = 0
 	}
 	s := &Stream{ctx: ctx, mf: mf, format: format, bitRate: bitRate, offset: req.Offset}
-	filePath := mf.AbsolutePath()
+	filePath, err := s3.LocalPath(ctx, mf.LibraryPath, mf.Path)
+	if err != nil {
+		return nil, err
+	}
 
 	if format == "raw" {
 		log.Debug(ctx, "Streaming RAW file", "id", mf.ID, "path", filePath,

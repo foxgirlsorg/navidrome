@@ -93,3 +93,27 @@ var _ = Describe("Avatars", func() {
 		Expect(siteconfig.SetAvatar("u1", strings.NewReader("<svg onload=alert(1)>"))).ToNot(Succeed())
 	})
 })
+
+var _ = Describe("Storage", func() {
+	BeforeEach(func() {
+		DeferCleanup(conf.SnapshotConfig())
+		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
+	})
+
+	It("keeps the stored secret when the mask comes back and validates the endpoint", func() {
+		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "ftp://x"})).ToNot(Succeed())
+		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000/", AccessKey: "k", SecretKey: "s3cret"})).To(Succeed())
+		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000", AccessKey: "k", SecretKey: siteconfig.SecretMask, PathStyle: true})).To(Succeed())
+		st := siteconfig.GetStorage()
+		Expect(st.SecretKey).To(Equal("s3cret"))
+		Expect(st.Endpoint).To(Equal("http://minio:9000"))
+		Expect(st.Redacted().SecretKey).To(Equal(siteconfig.SecretMask))
+		Expect(st.Cache()).To(Equal(2048))
+	})
+
+	It("survives provider updates", func() {
+		Expect(siteconfig.UpdateStorage(siteconfig.Storage{Endpoint: "http://minio:9000"})).To(Succeed())
+		Expect(siteconfig.Update(siteconfig.Config{})).To(Succeed())
+		Expect(siteconfig.GetStorage().Endpoint).To(Equal("http://minio:9000"))
+	})
+})

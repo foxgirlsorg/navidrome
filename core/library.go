@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -349,14 +350,18 @@ func updatesColumn(cols []string, col string) bool {
 }
 
 func (r *libraryRepositoryWrapper) validateLibraryPath(ctx context.Context, library *model.Library) error {
-	// Validate path format
-	if !filepath.IsAbs(library.Path) {
-		return errors.New("library path must be absolute")
-	}
+	if s3.IsS3Path(library.Path) {
+		// Object storage: s3://bucket/prefix, no OS path rules.
+		library.Path = strings.TrimRight(library.Path, "/")
+	} else {
+		// Validate path format
+		if !filepath.IsAbs(library.Path) {
+			return errors.New("library path must be absolute")
+		}
 
-	// Clean the path to normalize it
-	cleanPath := filepath.Clean(library.Path)
-	library.Path = cleanPath
+		// Clean the path to normalize it
+		library.Path = filepath.Clean(library.Path)
+	}
 
 	// Check if path exists and is accessible using storage abstraction
 	fileStore, err := storage.For(library.Path)
