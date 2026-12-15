@@ -72,6 +72,42 @@ const spotifyStyles = (accent) => ({
       '&:hover': { textDecoration: 'underline' },
     },
 
+    // Remaining page actions shrink to icons (labels become tooltips, see useActionTitles).
+    'main .MuiToolbar-root > div > div:first-child > .MuiButton-root': {
+      minWidth: 40,
+      height: 40,
+      padding: 8,
+      fontSize: 0,
+      borderRadius: '50%',
+      color: t.muted,
+      '&:hover': { color: t.text, backgroundColor: 'transparent' },
+      '& svg': { fontSize: 24, margin: 0 },
+      '& .MuiButton-startIcon': { margin: 0 },
+    },
+    'main .MuiToolbar-root': { paddingLeft: 32, paddingRight: 32 },
+    '@media (max-width:959.95px)': {
+      'main .MuiToolbar-root': { paddingLeft: 12, paddingRight: 12 },
+    },
+    'main .MuiToolbar-root > div': { flexWrap: 'wrap', gap: 4 },
+
+    // The first action of an album/playlist page becomes the big round play button.
+    'main .MuiToolbar-root > div > div:first-child > .MuiButton-root:first-child':
+      {
+        width: 56,
+        height: 56,
+        minWidth: 56,
+        marginRight: 16,
+        borderRadius: '50%',
+        backgroundColor: accent,
+        color: '#000',
+        fontSize: 0,
+        transition: 'transform 160ms cubic-bezier(.2,.7,.2,1)',
+        '&:hover': { backgroundColor: accent, transform: 'scale(1.06)' },
+        '&:active': { transform: 'scale(0.96)' },
+        '& svg': { fontSize: 32, margin: 0 },
+        '& .MuiButton-startIcon': { margin: 0 },
+      },
+
     // The player bar slides in from below.
     '@keyframes ndSlideUp': {
       from: { transform: 'translateY(100%)' },
@@ -82,9 +118,9 @@ const spotifyStyles = (accent) => ({
         animation: 'ndSlideUp 320ms cubic-bezier(.2,.7,.2,1)',
       },
       '& .music-player-panel': {
-        backgroundColor: `${t.ground} !important`,
+        backgroundColor: `${t.raised} !important`,
         boxShadow: 'none !important',
-        borderTop: 'none',
+        borderTop: `1px solid ${t.hover}`,
       },
       '& .rc-slider-track, & .rc-slider-handle': {
         backgroundColor: `${accent} !important`,

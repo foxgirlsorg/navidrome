@@ -11,16 +11,43 @@ import {
   Typography,
 } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
+import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown'
 import UserAvatar from '../common/UserAvatar'
 import { AboutDialog } from '../dialogs/AboutDialog'
 import { clearQueue } from '../actions'
 import config from '../config'
 
 const useStyles = makeStyles((theme) => ({
-  button: {
-    width: 36,
-    height: 36,
-    padding: 0,
+  pill: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    height: 32,
+    padding: '2px 8px 2px 2px',
+    border: 'none',
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,.7)',
+    color: '#fff',
+    cursor: 'pointer',
+    minWidth: 0,
+    transition: 'background-color 120ms',
+    '&:hover': { backgroundColor: '#282828' },
+  },
+  pillName: {
+    maxWidth: 140,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontSize: 14,
+    fontWeight: 700,
+    [theme.breakpoints.down('xs')]: {
+      display: 'none',
+    },
+  },
+  pillCaret: {
+    color: '#fff',
+    fontSize: 24,
+    flexShrink: 0,
   },
   header: {
     display: 'flex',
@@ -75,15 +102,18 @@ const AccountMenu = () => {
   return (
     <>
       <Tooltip title={translate('menu.account', { _: 'Account' })}>
-        <IconButton
-          className={classes.button}
+        <button
+          type="button"
+          className={classes.pill}
           aria-label={translate('menu.account', { _: 'Account' })}
           aria-haspopup="true"
           aria-controls={anchorEl ? 'account-menu' : undefined}
           onClick={(event) => setAnchorEl(event.currentTarget)}
         >
-          <UserAvatar size={36} />
-        </IconButton>
+          <UserAvatar size={28} />
+          <span className={classes.pillName}>{name}</span>
+          <ArrowDropDownIcon className={classes.pillCaret} />
+        </button>
       </Tooltip>
       <Menu
         id="account-menu"

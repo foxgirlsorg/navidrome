@@ -21,6 +21,8 @@ import TopBar from './TopBar'
 import BottomTabs from './BottomTabs'
 import MobileDrawer from './MobileDrawer'
 import ErrorBoundary from './ErrorBoundary'
+import { useCoverTint } from './useCoverTint'
+import { useActionTitles } from './useActionTitles'
 
 const accent = getAccentColor()
 const PLAYER_HEIGHT = 80
@@ -33,10 +35,8 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.palette.background.default,
     color: theme.palette.text.primary,
     display: 'grid',
-    gridTemplateColumns: '248px minmax(0, 1fr)',
-    gap: 8,
-    padding: 8,
-    paddingBottom: (p) => 8 + (p.queue ? PLAYER_HEIGHT : 0),
+    gridTemplateColumns: '232px minmax(0, 1fr)',
+    paddingBottom: (p) => (p.queue ? PLAYER_HEIGHT : 0),
     [theme.breakpoints.down('sm')]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
       padding: 0,
@@ -45,24 +45,26 @@ const useStyles = makeStyles((theme) => ({
   },
   side: {
     position: 'sticky',
-    top: 8,
+    top: 0,
     alignSelf: 'start',
-    height: (p) => `calc(100vh - 16px - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
-    backgroundColor: theme.palette.background.paper,
-    borderRadius: 14,
+    height: (p) => `calc(100vh - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
+    backgroundColor: theme.palette.background.default,
     overflow: 'hidden',
     display: 'flex',
     flexDirection: 'column',
   },
   main: {
     minWidth: 0,
-    minHeight: (p) => `calc(100vh - 16px - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
+    minHeight: (p) => `calc(100vh - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
     backgroundColor: theme.palette.background.paper,
-    borderRadius: 14,
+    // The cover's colour washes the top of the page, as in Spotify.
+    backgroundImage:
+      'linear-gradient(180deg, var(--tint, #2a2a2a) 0, #121212 340px)',
+    backgroundRepeat: 'no-repeat',
+    transition: 'background-color 300ms',
     display: 'flex',
     flexDirection: 'column',
     [theme.breakpoints.down('sm')]: {
-      borderRadius: 0,
       minHeight: '100vh',
     },
   },
@@ -87,6 +89,14 @@ const Frame = ({ children }) => {
   const admin = isAdminPath(pathname)
   const [drawer, setDrawer] = React.useState(false)
   const closeDrawer = useCallback(() => setDrawer(false), [])
+  const mainRef = React.useRef(null)
+  useActionTitles(mainRef)
+  useCoverTint(
+    mainRef,
+    pathname,
+    /\/(album|playlist|artist)\/[^/]+\/show/.test(pathname) ||
+      /^\/(album|playlist|artist)\/[^/]+$/.test(pathname),
+  )
 
   return (
     <div className={classes.frame}>
@@ -95,7 +105,7 @@ const Frame = ({ children }) => {
           <SidebarContent admin={admin} />
         </aside>
       )}
-      <div className={classes.main}>
+      <div className={classes.main} ref={mainRef}>
         <TopBar mobile={mobile} admin={admin} onMenu={() => setDrawer(true)} />
         <main key={pathname} className={classes.page}>
           <ErrorBoundary>{children}</ErrorBoundary>

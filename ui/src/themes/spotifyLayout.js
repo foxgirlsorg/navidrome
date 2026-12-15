@@ -1,11 +1,11 @@
 // Spotify-style theme: flat tone-stepped panels, one accent used only on actions and progress.
 const tokens = {
-  ground: '#0a0a0b',
-  panel: '#131315',
-  raised: '#1b1b1e',
-  hover: '#242428',
+  ground: '#000000',
+  panel: '#121212',
+  raised: '#181818',
+  hover: '#282828',
   text: '#f4f4f5',
-  muted: '#a0a0a8',
+  muted: '#b3b3b3',
 }
 
 export const spotifyTokens = tokens
@@ -31,7 +31,10 @@ const spotifyTheme = (accent) => ({
     h6: { fontWeight: 700, letterSpacing: '-0.01em' },
   },
   overrides: {
-    MuiPaper: { root: { backgroundImage: 'none' } },
+    MuiPaper: {
+      root: { backgroundImage: 'none' },
+      elevation1: { boxShadow: 'none' },
+    },
     MuiAppBar: {
       colorSecondary: {
         backgroundColor: tokens.ground,
@@ -59,13 +62,59 @@ const spotifyTheme = (accent) => ({
     },
     MuiTableRow: {
       root: {
-        transition: 'background-color 140ms',
-        '&:hover': { backgroundColor: tokens.raised },
+        transition: 'background-color 120ms',
+        '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' },
       },
+      head: { '&:hover': { backgroundColor: 'transparent' } },
     },
     MuiTableCell: {
-      root: { borderBottomColor: 'transparent' },
-      head: { color: tokens.muted, fontWeight: 500 },
+      root: { borderBottomColor: 'transparent', padding: '8px 16px' },
+      head: {
+        color: tokens.muted,
+        fontWeight: 500,
+        fontSize: 12,
+        letterSpacing: '0.1em',
+        textTransform: 'uppercase',
+        borderBottom: '1px solid rgba(255,255,255,0.1)',
+        backgroundColor: 'transparent',
+      },
+    },
+    MuiCard: { root: { backgroundColor: 'transparent' } },
+    NDAlbumDetails: {
+      root: {
+        boxShadow: 'none',
+        padding: '24px 32px 8px',
+        '@media (max-width:599.95px)': { padding: '16px' },
+      },
+      cardContents: { alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' },
+      coverParent: {
+        '@media (max-width:599.95px)': {
+          height: 160,
+          width: 160,
+          minWidth: 160,
+        },
+        '@media (min-width:600px)': { height: 232, width: 232, minWidth: 232 },
+        '@media (min-width:1280px)': { height: 232, width: 232, minWidth: 232 },
+      },
+      cover: {
+        objectFit: 'cover',
+        borderRadius: 4,
+        boxShadow: '0 4px 60px rgba(0,0,0,0.5)',
+      },
+      content: { paddingBottom: 0 },
+      recordName: {
+        fontSize: 'clamp(32px, 5.2vw, 72px)',
+        fontWeight: 900,
+        lineHeight: 1.05,
+        letterSpacing: '-0.04em',
+        margin: '4px 0 8px',
+      },
+      recordArtist: {
+        fontSize: 14,
+        fontWeight: 700,
+        '& a': { color: 'inherit' },
+      },
+      recordMeta: { color: tokens.muted, fontSize: 14 },
     },
     MuiChip: { root: { backgroundColor: tokens.raised } },
     RaLayout: {

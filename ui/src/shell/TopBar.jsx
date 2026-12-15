@@ -18,13 +18,12 @@ const useStyles = makeStyles((theme) => ({
     alignItems: 'center',
     gap: 8,
     height: 64,
-    padding: '0 16px',
-    backgroundColor: theme.palette.background.paper,
-    borderRadius: '14px 14px 0 0',
+    padding: '0 32px',
+    backgroundColor: 'transparent',
+    borderRadius: 0,
     [theme.breakpoints.down('sm')]: {
       height: 56,
       padding: '0 8px 0 4px',
-      borderRadius: 0,
     },
   },
   nav: { display: 'flex', gap: 8 },
@@ -32,9 +31,9 @@ const useStyles = makeStyles((theme) => ({
     width: 32,
     height: 32,
     padding: 0,
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.default,
-    '&:hover': { backgroundColor: theme.palette.action.selected },
+    color: '#fff',
+    backgroundColor: 'rgba(0,0,0,.7)',
+    '&:hover': { backgroundColor: 'rgba(0,0,0,.9)' },
   },
   title: {
     flex: 1,
@@ -47,11 +46,18 @@ const useStyles = makeStyles((theme) => ({
     letterSpacing: '-0.01em',
     marginLeft: 8,
   },
+  hiddenTitle: {
+    position: 'absolute',
+    width: 0,
+    opacity: 0,
+    pointerEvents: 'none',
+  },
   tools: {
     display: 'flex',
     alignItems: 'center',
     gap: 4,
-    color: theme.palette.text.secondary,
+    marginLeft: 'auto',
+    color: '#b3b3b3',
   },
 }))
 
@@ -82,7 +88,10 @@ const TopBar = ({ mobile, onMenu }) => {
           </IconButton>
         </div>
       )}
-      <span id="react-admin-title" className={classes.title} />
+      <span
+        id="react-admin-title"
+        className={mobile ? classes.title : classes.hiddenTitle}
+      />
       <div className={classes.tools}>
         <NowPlayingPanel />
         <ActivityPanel />
