@@ -5,6 +5,7 @@ import { Provider } from 'react-redux'
 import { createStore } from 'redux'
 import { createMuiTheme } from '@material-ui/core/styles'
 import Login from './Login'
+import config from '../config'
 
 const mocks = vi.hoisted(() => ({
   checkAuth: vi.fn(),
@@ -67,5 +68,47 @@ describe('<Login />', () => {
     expect(screen.getByText('ra.auth.sign_in')).toBeInTheDocument()
     expect(mocks.replace).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('injects the admin login CSS into the document head and removes it on unmount', async () => {
+    mocks.checkAuth.mockRejectedValue()
+    config.loginCss = '.login-test-marker { color: red; }'
+
+    const { unmount } = renderLogin()
+
+    await waitFor(() =>
+      expect(
+        document.head.querySelector('style[data-nd-login-css]'),
+      ).not.toBeNull(),
+    )
+    expect(
+      document.head.querySelector('style[data-nd-login-css]').textContent,
+    ).toBe('.login-test-marker { color: red; }')
+
+    unmount()
+    expect(document.head.querySelector('style[data-nd-login-css]')).toBeNull()
+    config.loginCss = undefined
+  })
+
+  it('renders each SSO provider with its icon below an or divider', async () => {
+    mocks.checkAuth.mockRejectedValue()
+    config.authProviders = [
+      { id: 'gh', name: 'GitHub', iconUrl: '' },
+      { id: 'corp', name: 'Corp', iconUrl: 'https://example.com/corp.png' },
+    ]
+
+    const { container } = renderLogin()
+
+    await waitFor(() =>
+      expect(screen.getAllByText('login.signInWith')).toHaveLength(2),
+    )
+    expect(screen.getByText('login.or')).toBeInTheDocument()
+    expect(
+      container.querySelector('svg[data-icon-key="github"]'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('img[src="https://example.com/corp.png"]'),
+    ).not.toBeNull()
+    config.authProviders = undefined
   })
 })
