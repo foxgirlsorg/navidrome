@@ -90,6 +90,8 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share) http.Handl
 			"extAuthLogoutURL":          conf.Server().ExtAuth.LogoutURL,
 			"authProviders":             siteconfig.PublicProviders(),
 			"siteName":                  branding.Name(),
+			"accentColor":               branding.Accent(),
+			"defaultLayout":             branding.Layout(),
 			"brandingAssets":            siteconfig.AssetURLs(),
 		}
 		if strings.HasPrefix(conf.Server().UILoginBackgroundURL, "/") {

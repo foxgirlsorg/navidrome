@@ -27,6 +27,17 @@ var _ = Describe("branding", func() {
 		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ThemeColor: "red; x"})).ToNot(Succeed())
 	})
 
+	It("validates layout and accent, with defaults", func() {
+		b := siteconfig.GetBranding()
+		Expect(b.Accent()).To(Equal("#1ed760"))
+		Expect(b.Layout()).To(Equal("spotify"))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{DefaultLayout: "grid"})).ToNot(Succeed())
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "pink"})).ToNot(Succeed())
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "#ff4d8d", DefaultLayout: "classic"})).To(Succeed())
+		Expect(siteconfig.GetBranding().Layout()).To(Equal("classic"))
+		Expect(siteconfig.GetBranding().Accent()).To(Equal("#ff4d8d"))
+	})
+
 	It("stores, serves and removes uploaded images", func() {
 		Expect(siteconfig.SetAsset("logo", bytes.NewReader(pngHeader))).To(Succeed())
 		f, a, ok := siteconfig.OpenAsset("logo")

@@ -38,15 +38,23 @@ type Asset struct {
 
 // Branding customises how the server presents itself. Empty text fields keep the built-in defaults.
 type Branding struct {
-	SiteName        string           `json:"siteName,omitempty"`
-	ShortName       string           `json:"shortName,omitempty"`
-	Description     string           `json:"description,omitempty"`
-	ThemeColor      string           `json:"themeColor,omitempty"`
-	BackgroundColor string           `json:"backgroundColor,omitempty"`
-	Assets          map[string]Asset `json:"assets,omitempty"`
+	SiteName        string `json:"siteName,omitempty"`
+	ShortName       string `json:"shortName,omitempty"`
+	Description     string `json:"description,omitempty"`
+	ThemeColor      string `json:"themeColor,omitempty"`
+	BackgroundColor string `json:"backgroundColor,omitempty"`
+	// AccentColor drives the highlight colour of the Spotify-style layout.
+	AccentColor string `json:"accentColor,omitempty"`
+	// DefaultLayout is "spotify" or "classic"; users can still pick their own.
+	DefaultLayout string           `json:"defaultLayout,omitempty"`
+	Assets        map[string]Asset `json:"assets,omitempty"`
 }
 
 const (
+	LayoutSpotify = "spotify"
+	LayoutClassic = "classic"
+
+	DefaultAccentColor = "#1ed760"
 	DefaultSiteName    = "Navidrome"
 	DefaultDescription = "Navidrome, an open source web-based music collection server and streamer"
 )
@@ -87,7 +95,10 @@ func ValidSlot(slot string) bool {
 
 // UpdateBranding replaces the text settings, leaving uploaded assets untouched.
 func UpdateBranding(b Branding) error {
-	for _, c := range []string{b.ThemeColor, b.BackgroundColor} {
+	if b.DefaultLayout != "" && b.DefaultLayout != LayoutSpotify && b.DefaultLayout != LayoutClassic {
+		return errors.New("default layout must be spotify or classic")
+	}
+	for _, c := range []string{b.ThemeColor, b.BackgroundColor, b.AccentColor} {
 		if c != "" && !colorRegex.MatchString(c) {
 			return fmt.Errorf("invalid color %q, use a hex value like #5b5fd5", c)
 		}
@@ -182,4 +193,20 @@ func AssetURLs() map[string]string {
 		out[slot] = fmt.Sprintf("branding/%s?v=%d", slot, a.UpdatedAt)
 	}
 	return out
+}
+
+// Accent returns the configured accent colour or the default.
+func (b Branding) Accent() string {
+	if b.AccentColor != "" {
+		return b.AccentColor
+	}
+	return DefaultAccentColor
+}
+
+// Layout returns the layout new users start with.
+func (b Branding) Layout() string {
+	if b.DefaultLayout == LayoutClassic {
+		return LayoutClassic
+	}
+	return LayoutSpotify
 }
