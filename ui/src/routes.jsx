@@ -1,27 +1,35 @@
 import React from 'react'
-import { Route } from 'react-router-dom'
+import { Route, Redirect } from 'react-router-dom'
 import Personal from './personal/Personal'
 import AuthProviders from './siteconfig/AuthProviders'
 import Branding from './siteconfig/Branding'
 import ServerSettings from './siteconfig/ServerSettings'
+import AdminHome from './shell/AdminHome'
 
 const routes = [
+  <Route exact path="/admin" render={() => <AdminHome />} key={'admin'} />,
+  <Route
+    exact
+    path="/siteconfig/:page"
+    render={({ match }) => <Redirect to={`/admin/${match.params.page}`} />}
+    key={'siteconfig-legacy'}
+  />,
   <Route exact path="/personal" render={() => <Personal />} key={'personal'} />,
   <Route
     exact
-    path="/siteconfig/auth"
+    path="/admin/auth"
     render={() => <AuthProviders />}
     key={'siteconfig-auth'}
   />,
   <Route
     exact
-    path="/siteconfig/branding"
+    path="/admin/branding"
     render={() => <Branding />}
     key={'siteconfig-branding'}
   />,
   <Route
     exact
-    path="/siteconfig/settings"
+    path="/admin/settings"
     render={() => <ServerSettings />}
     key={'siteconfig-settings'}
   />,

@@ -1,0 +1,144 @@
+import React, { useCallback, useEffect, useMemo } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { useLocation } from 'react-router-dom'
+import { Notification } from 'react-admin'
+import { HotKeys } from 'react-hotkeys'
+import { toggleSidebar } from 'react-admin'
+import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
+import { makeStyles } from '@material-ui/core/styles'
+import { useMediaQuery } from '@material-ui/core'
+import spotifyTheme from '../themes/spotifyLayout'
+import spotifyStyles from '../layout/spotifyStyles'
+import { getAccentColor } from '../layout/layoutPreference'
+import { useSearchRefocus } from '../common'
+import config from '../config'
+import authProvider from '../authProvider'
+import { startEventStream } from '../eventStream'
+import { Dialogs } from '../dialogs/Dialogs'
+import { isAdminPath } from './adminItems'
+import SidebarContent from './SidebarContent'
+import TopBar from './TopBar'
+import BottomTabs from './BottomTabs'
+import MobileDrawer from './MobileDrawer'
+import ErrorBoundary from './ErrorBoundary'
+
+const accent = getAccentColor()
+const PLAYER_HEIGHT = 80
+const TABS_HEIGHT = 56
+
+const useStyles = makeStyles((theme) => ({
+  ...spotifyStyles(accent),
+  frame: {
+    minHeight: '100vh',
+    backgroundColor: theme.palette.background.default,
+    color: theme.palette.text.primary,
+    display: 'grid',
+    gridTemplateColumns: '248px minmax(0, 1fr)',
+    gap: 8,
+    padding: 8,
+    paddingBottom: (p) => 8 + (p.queue ? PLAYER_HEIGHT : 0),
+    [theme.breakpoints.down('sm')]: {
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      padding: 0,
+      paddingBottom: (p) => TABS_HEIGHT + (p.queue ? 8 : 0),
+    },
+  },
+  side: {
+    position: 'sticky',
+    top: 8,
+    alignSelf: 'start',
+    height: (p) => `calc(100vh - 16px - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
+    backgroundColor: theme.palette.background.paper,
+    borderRadius: 14,
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  main: {
+    minWidth: 0,
+    minHeight: (p) => `calc(100vh - 16px - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
+    backgroundColor: theme.palette.background.paper,
+    borderRadius: 14,
+    display: 'flex',
+    flexDirection: 'column',
+    [theme.breakpoints.down('sm')]: {
+      borderRadius: 0,
+      minHeight: '100vh',
+    },
+  },
+  page: {
+    flexGrow: 1,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    animation: '$rise 240ms cubic-bezier(.2,.7,.2,1)',
+  },
+  '@keyframes rise': {
+    from: { opacity: 0, transform: 'translateY(8px)' },
+    to: { opacity: 1, transform: 'none' },
+  },
+}))
+
+const Frame = ({ children }) => {
+  const queue = useSelector((s) => (s.player?.queue || []).length > 0)
+  const classes = useStyles({ queue })
+  const { pathname } = useLocation()
+  const mobile = useMediaQuery((t) => t.breakpoints.down('sm'))
+  const admin = isAdminPath(pathname)
+  const [drawer, setDrawer] = React.useState(false)
+  const closeDrawer = useCallback(() => setDrawer(false), [])
+
+  return (
+    <div className={classes.frame}>
+      {!mobile && (
+        <aside className={classes.side}>
+          <SidebarContent admin={admin} />
+        </aside>
+      )}
+      <div className={classes.main}>
+        <TopBar mobile={mobile} admin={admin} onMenu={() => setDrawer(true)} />
+        <main key={pathname} className={classes.page}>
+          <ErrorBoundary>{children}</ErrorBoundary>
+        </main>
+      </div>
+      {mobile && (
+        <>
+          <MobileDrawer open={drawer} onClose={closeDrawer}>
+            <SidebarContent admin={admin} onNavigate={closeDrawer} />
+          </MobileDrawer>
+          {!admin && <BottomTabs onLibrary={() => setDrawer(true)} />}
+        </>
+      )}
+    </div>
+  )
+}
+
+const ShellLayout = ({ children }) => {
+  const theme = useMemo(() => createMuiTheme(spotifyTheme(accent)), [])
+  const dispatch = useDispatch()
+  useSearchRefocus()
+  // Live scan status and activity events (the classic menu starts this too).
+  useEffect(() => {
+    if (config.devActivityPanel) {
+      authProvider
+        .checkAuth()
+        .then(() => startEventStream(dispatch))
+        .catch(() => {})
+    }
+  }, [dispatch])
+  const keyHandlers = {
+    TOGGLE_MENU: useCallback(() => dispatch(toggleSidebar()), [dispatch]),
+  }
+
+  return (
+    <ThemeProvider theme={theme}>
+      <HotKeys handlers={keyHandlers}>
+        <Frame>{children}</Frame>
+        <Notification />
+        <Dialogs />
+      </HotKeys>
+    </ThemeProvider>
+  )
+}
+
+export default ShellLayout

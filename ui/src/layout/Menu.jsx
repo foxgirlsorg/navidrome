@@ -150,7 +150,7 @@ const Menu = ({ dense = false }) => {
       )}
       {permissions === 'admin' && (
         <MenuItemLink
-          to="/siteconfig/auth"
+          to="/admin/auth"
           activeClassName={classes.active}
           primaryText={translate('siteconfig.menu.auth')}
           leftIcon={<VpnKeyIcon />}
@@ -160,7 +160,7 @@ const Menu = ({ dense = false }) => {
       )}
       {permissions === 'admin' && (
         <MenuItemLink
-          to="/siteconfig/branding"
+          to="/admin/branding"
           activeClassName={classes.active}
           primaryText={translate('siteconfig.menu.branding')}
           leftIcon={<PaletteIcon />}
@@ -170,7 +170,7 @@ const Menu = ({ dense = false }) => {
       )}
       {permissions === 'admin' && (
         <MenuItemLink
-          to="/siteconfig/settings"
+          to="/admin/settings"
           activeClassName={classes.active}
           primaryText={translate('siteconfig.menu.settings')}
           leftIcon={<SettingsIcon />}
