@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -241,5 +242,17 @@ var _ = Describe("Auth", func() {
 			fresh := model.User{ID: "456", UserName: "newbie"}
 			Expect(auth.CheckClaims(auth.Claims{}, fresh, auth.AudienceNative)).To(Succeed())
 		})
+	})
+})
+
+var _ = Describe("legacy user ids", func() {
+	It("accepts a session minted under the id a user had before the canonical-id migration", func() {
+		ds := persistence.New(db.Db())
+		Expect(ds.Property().Put(GinkgoT().Context(), auth.LegacyUserIDsKey, `{"old-id":"123"}`)).To(Succeed())
+		DeferCleanup(func() { _ = ds.Property().Delete(context.Background(), auth.LegacyUserIDsKey) })
+		auth.Init(GinkgoT().Context(), ds)
+		usr := model.User{ID: "123", UserName: "johndoe"}
+		Expect(auth.CheckClaims(auth.Claims{UserID: "old-id"}, usr, auth.AudienceNative)).To(Succeed())
+		Expect(auth.CheckClaims(auth.Claims{UserID: "old-id"}, model.User{ID: "999"}, auth.AudienceNative)).To(MatchError(auth.ErrWrongUser))
 	})
 })

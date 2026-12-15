@@ -44,6 +44,7 @@ func Init(ctx context.Context, ds model.DataStore) {
 		TokenAuth = jwtauth.New("HS256", []byte(loadOrCreateSecret(ctx, ds, consts.JWTSecretKey)), nil)
 		PublicTokenAuth = jwtauth.New("HS256", []byte(loadOrCreateSecret(ctx, ds, consts.JWTPublicSecretKey)), nil)
 	})
+	loadLegacyUserIDs(ctx, ds)
 }
 
 func loadOrCreateSecret(ctx context.Context, ds model.DataStore, key string) string {
@@ -140,7 +141,7 @@ var (
 func CheckClaims(c Claims, usr model.User, audience string) error {
 	// Usernames can be reused: deleting a user and recreating the name yields a new random id
 	// at epoch 0, which an old token would otherwise match.
-	if c.UserID != "" && c.UserID != usr.ID {
+	if c.UserID != "" && c.UserID != usr.ID && !isLegacyUserID(c.UserID, usr.ID) {
 		return ErrWrongUser
 	}
 	if c.Epoch != usr.TokenEpoch {
