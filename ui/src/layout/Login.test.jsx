@@ -23,6 +23,7 @@ vi.mock('react-admin', () => ({
 
 vi.mock('react-router-dom', () => ({
   useHistory: () => ({ push: mocks.push, replace: mocks.replace }),
+  useLocation: () => ({ search: '' }),
 }))
 
 vi.mock('../themes/useCurrentTheme', () => ({

@@ -1,10 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Title,
-  useNotify,
-  usePermissions,
-  useTranslate,
-} from 'react-admin'
+import { Title, useNotify, usePermissions, useTranslate } from 'react-admin'
 import {
   Button,
   Card,
@@ -22,6 +17,7 @@ import {
 import AddIcon from '@material-ui/icons/Add'
 import DeleteIcon from '@material-ui/icons/Delete'
 import SaveIcon from '@material-ui/icons/Save'
+// eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
 import { baseUrl } from '../utils'
 
@@ -262,7 +258,9 @@ const AuthProviders = () => {
       <Card key={`${index}-${provider.id}`} variant="outlined">
         <CardContent>
           <Typography variant="h6">
-            {provider.name || provider.id || translate('siteconfig.newProvider')}
+            {provider.name ||
+              provider.id ||
+              translate('siteconfig.newProvider')}
           </Typography>
           <TextField
             select
@@ -275,7 +273,9 @@ const AuthProviders = () => {
             onChange={(e) => updateProvider(index, { type: e.target.value })}
           >
             <option value="oidc">{translate('siteconfig.types.oidc')}</option>
-            <option value="oauth2">{translate('siteconfig.types.oauth2')}</option>
+            <option value="oauth2">
+              {translate('siteconfig.types.oauth2')}
+            </option>
           </TextField>
           {TEXT_FIELDS.map((field) => renderField(index, provider, field))}
           {typeFields.map((field) => renderField(index, provider, field))}
