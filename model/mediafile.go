@@ -609,6 +609,9 @@ type MediaFileRepository interface {
 	GetMissingAndMatching(ctx context.Context, libId int) (MediaFileCursor, error)
 	FindRecentFilesByMBZTrackID(ctx context.Context, missing MediaFile, since time.Time) (MediaFiles, error)
 	FindRecentFilesByProperties(ctx context.Context, missing MediaFile, since time.Time) (MediaFiles, error)
+	// FindRetaggedFiles finds newer files in the same library that look like the missing file after a tag edit
+	// and/or a move: same file name and codec, and the same audio length.
+	FindRetaggedFiles(ctx context.Context, missing MediaFile) (MediaFiles, error)
 
 	AnnotatedRepository
 	BookmarkableRepository

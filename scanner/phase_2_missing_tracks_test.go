@@ -962,6 +962,10 @@ func (r *failingMediaFileRepo) FindRecentFilesByProperties(context.Context, mode
 	return nil, r.err
 }
 
+func (r *failingMediaFileRepo) FindRetaggedFiles(context.Context, model.MediaFile) (model.MediaFiles, error) {
+	return nil, r.err
+}
+
 // albumSpy records album annotation reassignments and attribute copies (from -> to), and can fail them.
 type albumSpy struct {
 	reassigned map[string]string
@@ -995,3 +999,37 @@ func (r *albumSpyRepo) CopyAttributes(ctx context.Context, fromID, toID string, 
 	}
 	return r.AlbumRepository.CopyAttributes(ctx, fromID, toID, columns...)
 }
+
+var _ = Describe("pickRetaggedMatch", func() {
+	missing := model.MediaFile{ID: "old", Path: "A/Old/01 - Song.flac"}
+
+	It("prefers the file at the same path over other candidates", func() {
+		same := model.MediaFile{ID: "same", Path: missing.Path}
+		other := model.MediaFile{ID: "other", Path: "B/01 - Song.flac"}
+		got, ok := pickRetaggedMatch(missing, model.MediaFiles{other, same})
+		Expect(ok).To(BeTrue())
+		Expect(got.ID).To(Equal("same"))
+	})
+
+	It("accepts a lone moved candidate", func() {
+		got, ok := pickRetaggedMatch(missing, model.MediaFiles{{ID: "moved", Path: "B/01 - Song.flac"}})
+		Expect(ok).To(BeTrue())
+		Expect(got.ID).To(Equal("moved"))
+	})
+
+	It("uses the folder name to pick among candidates when an album folder moved", func() {
+		got, ok := pickRetaggedMatch(missing, model.MediaFiles{
+			{ID: "other-album", Path: "B/Other/01 - Song.flac"},
+			{ID: "same-folder-name", Path: "C/Old/01 - Song.flac"},
+		})
+		Expect(ok).To(BeTrue())
+		Expect(got.ID).To(Equal("same-folder-name"))
+	})
+
+	It("refuses to guess between several moved candidates or none", func() {
+		_, ok := pickRetaggedMatch(missing, model.MediaFiles{{ID: "x", Path: "B/01 - Song.flac"}, {ID: "y", Path: "C/01 - Song.flac"}})
+		Expect(ok).To(BeFalse())
+		_, ok = pickRetaggedMatch(missing, nil)
+		Expect(ok).To(BeFalse())
+	})
+})

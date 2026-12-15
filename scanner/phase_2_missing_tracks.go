@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"sync"
 	"sync/atomic"
 
@@ -107,6 +108,7 @@ func (p *phaseMissingTracks) stages() []ppl.Stage[*missingTracks] {
 	return []ppl.Stage[*missingTracks]{
 		ppl.NewStage(p.processMissingTracks, ppl.Name("process missing tracks")),
 		ppl.NewStage(p.processCrossLibraryMoves, ppl.Name("process cross-library moves")),
+		ppl.NewStage(p.processRetaggedFiles, ppl.Name("process edited and moved files")),
 	}
 }
 
@@ -380,3 +382,60 @@ func (p *phaseMissingTracks) purgeMissing() error {
 }
 
 var _ phase[*missingTracks] = (*phaseMissingTracks)(nil)
+
+// processRetaggedFiles keeps a file's identity when its tags were edited (so its persistent ID changed),
+// possibly together with a move. Only a single unambiguous candidate is accepted, so it never merges
+// two different tracks and "Recently Added" is not polluted by edits.
+func (p *phaseMissingTracks) processRetaggedFiles(in *missingTracks) (*missingTracks, error) {
+	if in == nil {
+		return nil, nil
+	}
+	for _, missing := range in.missing {
+		candidates, err := p.ds.MediaFile().FindRetaggedFiles(p.ctx, missing)
+		if err != nil {
+			log.Error(p.ctx, "Scanner: Error searching for edited files", "missing", missing.Path, err)
+			continue
+		}
+		target, ok := pickRetaggedMatch(missing, candidates)
+		if !ok {
+			continue
+		}
+		log.Debug(p.ctx, "Scanner: Found edited or moved file", "missing", missing.Path, "movedTo", target.Path, "lib", in.lib.Name)
+		if err := p.moveMatched(target, missing); err != nil {
+			log.Error(p.ctx, "Scanner: Error updating edited file", "missing", missing.Path, "movedTo", target.Path, err)
+			continue
+		}
+		p.totalMatched.Add(1)
+	}
+	return in, nil
+}
+
+// pickRetaggedMatch takes the file at the same path, else a unique one in the same folder, else a unique
+// one in a folder of the same name (the album folder moved), else a lone candidate. It never guesses.
+func pickRetaggedMatch(missing model.MediaFile, candidates model.MediaFiles) (model.MediaFile, bool) {
+	for _, c := range candidates {
+		if c.Path == missing.Path {
+			return c, true
+		}
+	}
+	steps := []func(model.MediaFile) bool{
+		func(c model.MediaFile) bool { return path.Dir(c.Path) == path.Dir(missing.Path) },
+		func(c model.MediaFile) bool { return path.Base(path.Dir(c.Path)) == path.Base(path.Dir(missing.Path)) },
+		func(model.MediaFile) bool { return true },
+	}
+	for _, same := range steps {
+		var found []model.MediaFile
+		for _, c := range candidates {
+			if same(c) {
+				found = append(found, c)
+			}
+		}
+		if len(found) == 1 {
+			return found[0], true
+		}
+		if len(found) > 1 {
+			return model.MediaFile{}, false
+		}
+	}
+	return model.MediaFile{}, false
+}

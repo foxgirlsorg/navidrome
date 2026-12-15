@@ -1386,6 +1386,43 @@ var _ = Describe("MediaRepository", func() {
 		})
 	})
 
+	Describe("FindRetaggedFiles", func() {
+		var adminCtx context.Context
+		var otherLib model.Library
+		var missing model.MediaFile
+
+		BeforeEach(func() {
+			adminCtx, otherLib, _ = restrictedFixture("retag")
+			missing = model.MediaFile{
+				ID: "retag-old", LibraryID: 1, Path: "Artist/Old Album/05 - Song.flac", Suffix: "flac",
+				Duration: 200.0, Missing: true, CreatedAt: time.Now().Add(-time.Hour),
+			}
+		})
+
+		put := func(id, path string, change func(*model.MediaFile)) {
+			mf := missing
+			mf.ID, mf.Path, mf.Missing, mf.CreatedAt = id, path, false, time.Now()
+			if change != nil {
+				change(&mf)
+			}
+			Expect(mr.Put(adminCtx, &mf)).To(Succeed())
+			DeferCleanup(func() { _ = mr.Delete(adminCtx, mf.ID) })
+		}
+
+		It("finds same-named files that kept their audio, and nothing else", func() {
+			put("retag-new", "Artist/New Album/05 - Song.flac", nil)
+			put("retag-length", "Artist/New Album/05 - Song.flac", func(mf *model.MediaFile) { mf.Duration = 260 })
+			put("retag-codec", "Artist/New Album/05 - Song.mp3", func(mf *model.MediaFile) { mf.Suffix = "mp3" })
+			put("retag-name", "Artist/New Album/06 - Other.flac", nil)
+			put("retag-older", "Artist/New Album/05 - Song.flac", func(mf *model.MediaFile) { mf.CreatedAt = missing.CreatedAt.Add(-time.Minute) })
+			put("retag-otherlib", "Artist/New Album/05 - Song.flac", func(mf *model.MediaFile) { mf.LibraryID = otherLib.ID })
+
+			results, err := mr.FindRetaggedFiles(adminCtx, missing)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(slice.Map(results, func(mf model.MediaFile) string { return mf.ID })).To(ConsistOf("retag-new"))
+		})
+	})
+
 	Describe("FindRecentFilesByProperties", func() {
 		var adminCtx context.Context
 		var otherLib model.Library

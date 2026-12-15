@@ -15,6 +15,7 @@ import (
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/criteria"
+	"github.com/navidrome/navidrome/utils"
 	"github.com/navidrome/navidrome/utils/slice"
 	"github.com/navidrome/navidrome/utils/str"
 )
@@ -539,6 +540,30 @@ func recentFilesByPropertiesQuery(missing model.MediaFile, since time.Time) Sele
 			Gt{"media_file.created_at": since},
 			Eq{"media_file.missing": false},
 		}).OrderBy("media_file.created_at DESC")
+}
+
+// FindRetaggedFiles matches by what a tag edit leaves alone: the file's base name, codec and audio length.
+func (r *mediaFileRepository) FindRetaggedFiles(ctx context.Context, missing model.MediaFile) (model.MediaFiles, error) {
+	base := utils.BaseName(missing.Path)
+	sel := r.newSelect(ctx).Columns("media_file.*", "library.path as library_path", "library.name as library_name").
+		LeftJoin("library on media_file.library_id = library.id").
+		Where(And{
+			Eq{"media_file.library_id": missing.LibraryID},
+			Eq{"media_file.suffix": missing.Suffix},
+			Eq{"media_file.missing": false},
+			Gt{"media_file.created_at": missing.CreatedAt},
+			Expr("abs(media_file.duration - ?) < 0.05", missing.Duration),
+			Or{
+				Eq{"media_file.path": missing.Path},
+				Expr(`media_file.path like ? escape '\'`, "%/"+escapeLike(base)+".%"),
+				Expr(`media_file.path like ? escape '\'`, escapeLike(base)+".%"),
+			},
+		}).OrderBy("media_file.created_at ASC")
+	return r.queryModels[dbMediaFile](ctx, sel)
+}
+
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s)
 }
 
 var mediaFileSearchConfig = searchConfig{
