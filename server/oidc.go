@@ -363,6 +363,9 @@ func (f *oidcFlows) resolveUser(ctx context.Context, p siteconfig.Provider, clai
 			}
 		}
 	}
+	if user == nil && p.LinkByUsername {
+		user = f.findByNickname(ctx, username, claimString(claims, "nickname"))
+	}
 	if user == nil {
 		if !p.AutoCreate {
 			return nil, errors.New("no account is linked to this identity")
@@ -402,6 +405,25 @@ func (f *oidcFlows) resolveUser(ctx context.Context, p siteconfig.Provider, clai
 		}
 	}
 	return user, nil
+}
+
+// findByNickname returns the local user whose username matches one of the given names.
+func (f *oidcFlows) findByNickname(ctx context.Context, names ...string) *model.User {
+	users, err := f.ds.User().GetAll(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, n := range names {
+		if n == "" {
+			continue
+		}
+		for i := range users {
+			if strings.EqualFold(users[i].UserName, n) {
+				return &users[i]
+			}
+		}
+	}
+	return nil
 }
 
 func (f *oidcFlows) uniqueUsername(ctx context.Context, base string) string {

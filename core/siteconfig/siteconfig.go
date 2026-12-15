@@ -44,6 +44,10 @@ type Provider struct {
 	// LinkByEmail attaches the identity to an existing user with the same e-mail. Only enable it
 	// for providers that verify e-mail addresses.
 	LinkByEmail bool `json:"linkByEmail"`
+	// LinkByUsername attaches the identity to the existing user whose username equals the
+	// provider's username or nickname (case-insensitive). Only enable it when the provider
+	// guarantees unique, non-reusable usernames.
+	LinkByUsername bool `json:"linkByUsername"`
 	// AdminClaim/AdminValue, when set, make the user an admin while the claim contains the value.
 	AdminClaim string `json:"adminClaim,omitempty"`
 	AdminValue string `json:"adminValue,omitempty"`
