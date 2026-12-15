@@ -7,8 +7,14 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency: sync-upstream
+
+env:
+  UPSTREAM: https://github.com/navidrome/navidrome.git
+  # Optional PAT with `workflow` scope; needed when upstream changes .github/workflows.
+  TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
 
 jobs:
   sync:
@@ -18,16 +24,57 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Merge upstream/master, keeping our changes
+          token: ${{ env.TOKEN }}
+
+      - name: Fetch upstream
+        id: fetch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream https://github.com/navidrome/navidrome.git
+          git remote add upstream "$UPSTREAM"
           git fetch upstream master --tags --no-recurse-submodules
           if git merge-base --is-ancestor upstream/master HEAD; then
-            echo "Already up to date"; exit 0
+            echo "uptodate=true" >> "$GITHUB_OUTPUT"
           fi
-          # Merge (never reset/force-push) so fork commits are preserved.
-          # On conflicting hunks, prefer our side.
-          git merge upstream/master -X ours -m "Merge upstream navidrome/navidrome master"
-          git push origin master
+
+      - name: Merge (no conflict resolution shortcuts)
+        id: merge
+        if: steps.fetch.outputs.uptodate != 'true'
+        run: |
+          if git merge upstream/master -m "Merge upstream navidrome/navidrome master"; then
+            echo "clean=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "Merge conflicts: opening a PR for manual resolution"
+          fi
+
+      - uses: actions/setup-go@v5
+        if: steps.merge.outputs.clean == 'true'
+        with:
+          go-version-file: go.mod
+
+      - name: Build and test the merged result
+        id: verify
+        if: steps.merge.outputs.clean == 'true'
+        run: |
+          TAGS=netgo,sqlite_fts5
+          go build -tags $TAGS ./... && go vet -tags $TAGS ./conf/... ./core/siteconfig/... ./server/... \
+            && go test -tags $TAGS ./conf/... ./core/siteconfig/... ./server/ ./server/nativeapi/...
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+        continue-on-error: true
+
+      - name: Push to master
+        if: steps.verify.outputs.ok == 'true'
+        run: git push origin master
+
+      - name: Open a PR when the merge needs attention
+        if: steps.fetch.outputs.uptodate != 'true' && steps.verify.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ env.TOKEN }}
+        run: |
+          git push --force origin upstream/master:refs/heads/upstream-sync
+          if [ -z "$(gh pr list --head upstream-sync --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base master --head upstream-sync \
+              --title "Sync upstream (needs manual merge)" \
+              --body "The automatic merge conflicted or failed build/tests. Resolve conflicts here and merge."
+          fi
