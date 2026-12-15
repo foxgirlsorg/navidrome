@@ -28,6 +28,14 @@ import { clearQueue } from '../actions'
 import { INSIGHTS_DOC_URL } from '../consts.js'
 import { baseUrl } from '../utils'
 
+const brandingAsset = (slot) =>
+  config.brandingAssets && config.brandingAssets[slot]
+    ? baseUrl('/app/' + config.brandingAssets[slot])
+    : null
+const logoSrc = brandingAsset('logo') || Logo
+const loginBackgroundSrc =
+  brandingAsset('login_background') || config.loginBackgroundURL
+
 const useStyles = makeStyles(
   (theme) => ({
     main: {
@@ -36,7 +44,7 @@ const useStyles = makeStyles(
       minHeight: '100vh',
       alignItems: 'center',
       justifyContent: 'flex-start',
-      background: `url(${config.loginBackgroundURL})`,
+      background: `url(${loginBackgroundSrc})`,
       backgroundRepeat: 'no-repeat',
       backgroundSize: 'cover',
       backgroundPosition: 'center',
@@ -142,7 +150,7 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
           <div className={classes.main}>
             <Card className={classes.card}>
               <div className={classes.avatar}>
-                <img src={Logo} className={classes.icon} alt={'logo'} />
+                <img src={logoSrc} className={classes.icon} alt={'logo'} />
               </div>
               <div className={classes.systemName}>
                 <a
@@ -151,7 +159,7 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                   rel="noopener noreferrer"
                   className={classes.systemNameLink}
                 >
-                  Navidrome
+                  {config.siteName}
                 </a>
               </div>
               {config.welcomeMessage && (
@@ -298,7 +306,7 @@ const FormSignUp = ({ loading, handleSubmit, validate }) => {
           <div className={classes.main}>
             <Card className={classes.card}>
               <div className={classes.avatar}>
-                <img src={Logo} className={classes.icon} alt={'logo'} />
+                <img src={logoSrc} className={classes.icon} alt={'logo'} />
               </div>
               <div className={classes.welcome}>
                 {translate('ra.auth.welcome1')}
