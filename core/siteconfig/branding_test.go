@@ -3,6 +3,7 @@ package siteconfig_test
 import (
 	"bytes"
 	"io"
+	"strings"
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/core/siteconfig"
@@ -65,5 +66,30 @@ var _ = Describe("branding", func() {
 		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Keep"})).To(Succeed())
 		Expect(siteconfig.Update(siteconfig.Config{})).To(Succeed())
 		Expect(siteconfig.GetBranding().SiteName).To(Equal("Keep"))
+	})
+})
+
+var _ = Describe("Avatars", func() {
+	BeforeEach(func() {
+		DeferCleanup(conf.SnapshotConfig())
+		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
+	})
+
+	png := pngHeader
+
+	It("stores, serves and removes a picture", func() {
+		Expect(siteconfig.SetAvatar("u1", bytes.NewReader(png))).To(Succeed())
+		f, ct, ok := siteconfig.OpenAvatar("u1")
+		Expect(ok).To(BeTrue())
+		Expect(ct).To(Equal("image/png"))
+		_ = f.Close()
+		Expect(siteconfig.DeleteAvatar("u1")).To(Succeed())
+		_, _, ok = siteconfig.OpenAvatar("u1")
+		Expect(ok).To(BeFalse())
+	})
+
+	It("rejects bad ids and non-images", func() {
+		Expect(siteconfig.SetAvatar("../x", bytes.NewReader(png))).ToNot(Succeed())
+		Expect(siteconfig.SetAvatar("u1", strings.NewReader("<svg onload=alert(1)>"))).ToNot(Succeed())
 	})
 })

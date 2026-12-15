@@ -190,6 +190,8 @@ func (f *oidcFlows) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	importAvatar(ctx, user.ID, claimString(claims, "picture"))
+
 	code := randomToken()
 	f.mu.Lock()
 	f.codes[code] = oidcCode{userID: user.ID, expires: time.Now().Add(oidcCodeTTL)}
@@ -449,4 +451,33 @@ func validateLoginByName(ctx context.Context, repo model.UserRepository, userNam
 	}
 	_ = repo.UpdateLastLoginAt(ctx, u.ID)
 	return u, nil
+}
+
+// importAvatar copies the provider's profile picture the first time a user signs in. Best effort.
+func importAvatar(ctx context.Context, userID, picture string) {
+	if picture == "" {
+		return
+	}
+	if f, _, ok := siteconfig.OpenAvatar(userID); ok {
+		_ = f.Close()
+		return
+	}
+	u, err := url.Parse(picture)
+	if err != nil || u.Scheme != "https" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, picture, nil)
+	if err != nil {
+		return
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		_ = siteconfig.SetAvatar(userID, resp.Body)
+	}
 }
