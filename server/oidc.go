@@ -131,6 +131,7 @@ func (f *oidcFlows) start(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 
 	// The cookie ties the callback to the browser that started the login.
+	//nolint:gosec // Secure follows the https redirect URL so plain-http installs keep working
 	http.SetCookie(w, &http.Cookie{
 		Name: oidcStateCookie, Value: state, Path: "/", MaxAge: int(oidcStateTTL.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(cfg.RedirectURL, "https://"),
@@ -155,6 +156,7 @@ func (f *oidcFlows) callback(w http.ResponseWriter, r *http.Request) {
 		f.fail(w, r, "invalid login state")
 		return
 	}
+	//nolint:gosec // expiring cookie, carries no value
 	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Value: "", Path: "/", MaxAge: -1})
 	f.mu.Lock()
 	pend, ok := f.pending[state]
@@ -215,7 +217,7 @@ func fetchClaims(ctx context.Context, p siteconfig.Provider, code string, pend o
 		if raw == "" {
 			return nil, errors.New("provider returned no id_token")
 		}
-		idToken, err := oidcProvider.Verifier(&oidc.Config{ClientID: p.ClientID}).Verify(ctx, raw)
+		idToken, err := oidcProvider.VerifierContext(ctx, &oidc.Config{ClientID: p.ClientID}).Verify(ctx, raw)
 		if err != nil {
 			return nil, fmt.Errorf("verifying id_token: %w", err)
 		}
@@ -239,7 +241,11 @@ func fetchClaims(ctx context.Context, p siteconfig.Provider, code string, pend o
 		return claims, nil
 	}
 
-	resp, err := cfg.Client(ctx, token).Get(p.UserInfoURL)
+	infoReq, err := http.NewRequestWithContext(ctx, http.MethodGet, p.UserInfoURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("userinfo: %w", err)
+	}
+	resp, err := cfg.Client(ctx, token).Do(infoReq) //nolint:gosec // endpoint is configured by an administrator
 	if err != nil {
 		return nil, fmt.Errorf("userinfo: %w", err)
 	}
@@ -270,7 +276,7 @@ func claimString(claims map[string]any, key string) string {
 // claimValues reads a claim by name or dotted path (e.g. "realm_access.roles") as a list of strings.
 func claimValues(claims map[string]any, path string) ([]string, bool) {
 	var cur any = claims
-	for _, part := range strings.Split(path, ".") {
+	for part := range strings.SplitSeq(path, ".") {
 		m, ok := cur.(map[string]any)
 		if !ok {
 			return nil, false
@@ -297,7 +303,7 @@ func claimValues(claims map[string]any, path string) ([]string, bool) {
 // claimMatches reports whether the claim holds any of the comma-separated wanted values.
 func claimMatches(claims map[string]any, path, wanted string) bool {
 	have, _ := claimValues(claims, path)
-	for _, w := range strings.Split(wanted, ",") {
+	for w := range strings.SplitSeq(wanted, ",") {
 		if w = strings.TrimSpace(w); w != "" && slices.Contains(have, w) {
 			return true
 		}
@@ -468,11 +474,11 @@ func importAvatar(ctx context.Context, userID, picture string) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, picture, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, picture, nil) //nolint:gosec // https-only URL from the identity provider
 	if err != nil {
 		return
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.DefaultClient.Do(req) //nolint:gosec // see above
 	if err != nil {
 		return
 	}

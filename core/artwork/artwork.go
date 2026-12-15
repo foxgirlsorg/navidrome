@@ -189,7 +189,7 @@ func (s *service) serveHash(ctx context.Context, artID model.ArtworkID, ia *mode
 		return nil, err
 	}
 	img, err := s.serveSource(ctx, ia.Hash, ia.Hash, ia.UpdatedAt, size, square,
-		func() (io.ReadCloser, error) { return openOriginal(ia, art.Mime, s.store) })
+		func() (io.ReadCloser, error) { return openOriginal(ctx, ia, art.Mime, s.store) })
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, err
@@ -201,9 +201,9 @@ func (s *service) serveHash(ctx context.Context, artID model.ArtworkID, ia *mode
 }
 
 // openOriginal enforces the mtime invariant: bytes are never served under a hash they no longer match.
-func openOriginal(ia *model.ItemArtwork, mime string, store *ImageStore) (io.ReadCloser, error) {
+func openOriginal(ctx context.Context, ia *model.ItemArtwork, mime string, store *ImageStore) (io.ReadCloser, error) {
 	if isFileBacked(ia.Source) {
-		f, err := openSource(ia.SourcePath)
+		f, err := openSource(ctx, ia.SourcePath)
 		if err != nil {
 			return nil, err
 		}
@@ -222,7 +222,7 @@ func openOriginal(ia *model.ItemArtwork, mime string, store *ImageStore) (io.Rea
 	}
 	// Store-backed bytes still carry the source's mtime, to detect edits to embedded art.
 	if ia.SourcePath != "" && ia.RefMtime != 0 {
-		info, err := statSource(ia.SourcePath)
+		info, err := statSource(ctx, ia.SourcePath)
 		if err != nil {
 			return nil, err
 		}

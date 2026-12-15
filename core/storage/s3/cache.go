@@ -2,7 +2,7 @@ package s3
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // cache key only
+	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -45,7 +45,7 @@ func LocalPath(ctx context.Context, libraryPath, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sum := sha1.Sum([]byte(bucket + "/" + key + "\x00" + st.ETag)) //nolint:gosec
+	sum := sha1.Sum([]byte(bucket + "/" + key + "\x00" + st.ETag))
 	dir := filepath.Join(conf.Server().DataFolder.String(), "s3cache")
 	dst := filepath.Join(dir, hex.EncodeToString(sum[:])+filepath.Ext(rel))
 	if _, err := os.Stat(dst); err == nil {
@@ -57,7 +57,7 @@ func LocalPath(ctx context.Context, libraryPath, rel string) (string, error) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, err
 		}
-		obj, err := c.GetObject(context.Background(), bucket, key, minio.GetObjectOptions{})
+		obj, err := c.GetObject(context.WithoutCancel(ctx), bucket, key, minio.GetObjectOptions{})
 		if err != nil {
 			return nil, err
 		}

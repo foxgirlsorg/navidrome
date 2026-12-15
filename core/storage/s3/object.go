@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"io/fs"
+	"net/http"
 	"path"
 	"time"
 
@@ -20,16 +21,16 @@ func objectOf(p string) (*minio.Client, string, string, error) {
 }
 
 // Stat returns info for the object at an s3://bucket/key path.
-func Stat(p string) (fs.FileInfo, error) {
+func Stat(ctx context.Context, p string) (fs.FileInfo, error) {
 	c, bucket, key, err := objectOf(p)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	st, err := c.StatObject(ctx, bucket, key, minio.StatObjectOptions{})
 	if err != nil {
-		if minio.ToErrorResponse(err).StatusCode == 404 {
+		if minio.ToErrorResponse(err).StatusCode == http.StatusNotFound {
 			return nil, &fs.PathError{Op: "stat", Path: p, Err: fs.ErrNotExist}
 		}
 		return nil, err
@@ -38,8 +39,8 @@ func Stat(p string) (fs.FileInfo, error) {
 }
 
 // Open opens the object at an s3://bucket/key path as a seekable file.
-func Open(p string) (fs.File, error) {
-	info, err := Stat(p)
+func Open(ctx context.Context, p string) (fs.File, error) {
+	info, err := Stat(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func Open(p string) (fs.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	obj, err := c.GetObject(context.Background(), bucket, key, minio.GetObjectOptions{})
+	obj, err := c.GetObject(ctx, bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, err
 	}

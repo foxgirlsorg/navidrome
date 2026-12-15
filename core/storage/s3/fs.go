@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"path"
 	"sort"
@@ -96,7 +97,7 @@ func (f *s3FS) Stat(name string) (fs.FileInfo, error) {
 	if err == nil {
 		return objInfo{name: path.Base(name), size: st.Size, mod: st.LastModified}, nil
 	}
-	if minio.ToErrorResponse(err).Code != "NoSuchKey" && minio.ToErrorResponse(err).StatusCode != 404 {
+	if minio.ToErrorResponse(err).Code != "NoSuchKey" && minio.ToErrorResponse(err).StatusCode != http.StatusNotFound {
 		return nil, &fs.PathError{Op: "stat", Path: name, Err: err}
 	}
 	if f.isDir(name) {

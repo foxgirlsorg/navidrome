@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/navidrome/navidrome/conf"
@@ -27,7 +28,7 @@ const (
 
 var assetSlots = []string{SlotLogo, SlotIcon, SlotAlbumPlaceholder, SlotArtistPlaceholder, SlotLoginBackground, SlotShareBackground}
 
-// SVG is not accepted: it can carry script and would be served from the app's own origin.
+// allowedAssetTypes lists the accepted image types. SVG is not accepted: it can carry script and would be served from the app's own origin.
 var allowedAssetTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/gif": true}
 
 var colorRegex = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
@@ -92,12 +93,7 @@ func GetBranding() Branding { return Get().Branding }
 
 // ValidSlot reports whether slot names a replaceable asset.
 func ValidSlot(slot string) bool {
-	for _, s := range assetSlots {
-		if s == slot {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(assetSlots, slot)
 }
 
 // UpdateBranding replaces the text settings, leaving uploaded assets untouched.

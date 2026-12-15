@@ -20,7 +20,7 @@ import (
 // AdminSettingsFileName is stored inside DataFolder and holds options edited from the admin panel.
 const AdminSettingsFileName = "admin-settings.json"
 
-// Options that cannot be edited from the UI: they are needed before the file can be read, or
+// adminExcludedKeys lists options that cannot be edited from the UI: they are needed before the file can be read, or
 // editing them remotely could lock the administrator out of the server.
 var adminExcludedKeys = map[string]bool{
 	"configfile":            true,

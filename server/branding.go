@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/navidrome/navidrome/log"
 	"io"
 	"net/http"
 	"path"
@@ -88,5 +89,7 @@ func serveManifest(w http.ResponseWriter) {
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
 	w.Header().Set("Cache-Control", "no-cache")
-	_ = json.NewEncoder(w).Encode(m)
+	if err := json.NewEncoder(w).Encode(m); err != nil {
+		log.Debug("Could not write web manifest", err)
+	}
 }
