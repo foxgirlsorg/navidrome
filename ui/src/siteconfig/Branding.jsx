@@ -10,6 +10,7 @@ import {
   Typography,
   makeStyles,
 } from '@material-ui/core'
+import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import PublishIcon from '@material-ui/icons/Publish'
 import RestoreIcon from '@material-ui/icons/Restore'
 import SaveIcon from '@material-ui/icons/Save'
@@ -30,9 +31,21 @@ const ASSET_SLOTS = [
   'login_background',
 ]
 const TEXT_FIELDS = ['siteName', 'shortName', 'description']
-const COLOR_FIELDS = ['themeColor', 'backgroundColor']
-const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS]
+const COLOR_FIELDS = ['themeColor', 'backgroundColor', 'accentColor']
+const SELECT_FIELDS = ['defaultLayout']
+const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS, ...SELECT_FIELDS]
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
+const DEFAULT_ACCENT = '#1ed760'
+const COLOR_DEFAULTS = { accentColor: DEFAULT_ACCENT }
+const FIELD_FALLBACKS = {
+  accentColor: { _: 'Accent color' },
+  defaultLayout: { _: 'Default layout' },
+}
+const LAYOUT_OPTIONS = [
+  { value: '', key: 'default', text: 'Spotify-style (default)' },
+  { value: 'spotify', key: 'spotify', text: 'Spotify-style' },
+  { value: 'classic', key: 'classic', text: 'Classic' },
+]
 
 const useStyles = makeStyles((theme) => ({
   root: { marginTop: '1em', overflowX: 'hidden' },
@@ -44,6 +57,32 @@ const useStyles = makeStyles((theme) => ({
     columnGap: theme.spacing(2),
   },
   wide: { gridColumn: '1 / -1' },
+  accentPreview: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(2),
+  },
+  accentChip: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    flexShrink: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accentTrack: {
+    width: 160,
+    maxWidth: '100%',
+    height: 3,
+    borderRadius: 2,
+    overflow: 'hidden',
+    background: theme.palette.divider,
+  },
+  accentFill: { width: '40%', height: '100%' },
   colorRow: {
     display: 'flex',
     alignItems: 'center',
@@ -90,6 +129,11 @@ const useStyles = makeStyles((theme) => ({
 }))
 
 const errorMessage = (e) => (e && e.body && e.body.error) || e.message
+
+const isDarkColor = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128
+}
 
 const textValues = (branding = {}) =>
   FORM_FIELDS.reduce(
@@ -218,6 +262,10 @@ const Branding = () => {
   const setField = (field, value) =>
     setForm((values) => ({ ...values, [field]: value }))
 
+  const accent = HEX_COLOR.test(form.accentColor)
+    ? form.accentColor
+    : DEFAULT_ACCENT
+
   const handleSave = () => {
     setSaving(true)
     httpClient(BRANDING_URL, { method: 'PUT', body: JSON.stringify(form) })
@@ -300,7 +348,10 @@ const Branding = () => {
                 />
               ))}
               {COLOR_FIELDS.map((field) => {
-                const label = translate(`siteconfig.branding.fields.${field}`)
+                const label = translate(
+                  `siteconfig.branding.fields.${field}`,
+                  FIELD_FALLBACKS[field],
+                )
                 return (
                   <div key={field} className={classes.colorRow}>
                     <TextField
@@ -316,13 +367,62 @@ const Branding = () => {
                       aria-label={label}
                       className={classes.colorInput}
                       value={
-                        HEX_COLOR.test(form[field]) ? form[field] : '#000000'
+                        HEX_COLOR.test(form[field])
+                          ? form[field]
+                          : COLOR_DEFAULTS[field] || '#000000'
                       }
                       onChange={(e) => setField(field, e.target.value)}
                     />
                   </div>
                 )
               })}
+              {SELECT_FIELDS.map((field) => (
+                <TextField
+                  key={field}
+                  select
+                  fullWidth
+                  margin="dense"
+                  variant="outlined"
+                  label={translate(
+                    `siteconfig.branding.fields.${field}`,
+                    FIELD_FALLBACKS[field],
+                  )}
+                  InputLabelProps={{ shrink: true }}
+                  SelectProps={{ native: true }}
+                  value={form[field]}
+                  onChange={(e) => setField(field, e.target.value)}
+                >
+                  {LAYOUT_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.value}>
+                      {translate(
+                        `siteconfig.branding.layoutOptions.${option.key}`,
+                        { _: option.text },
+                      )}
+                    </option>
+                  ))}
+                </TextField>
+              ))}
+            </div>
+            <div className={classes.accentPreview}>
+              <Typography variant="body2" color="textSecondary">
+                {translate('siteconfig.branding.accentPreview', {
+                  _: 'Accent preview',
+                })}
+              </Typography>
+              <div
+                className={classes.accentChip}
+                style={{ background: accent }}
+              >
+                <PlayArrowIcon
+                  style={{ color: isDarkColor(accent) ? '#fff' : '#000' }}
+                />
+              </div>
+              <div className={classes.accentTrack}>
+                <div
+                  className={classes.accentFill}
+                  style={{ background: accent }}
+                />
+              </div>
             </div>
             <div className={classes.toolbar}>
               <Button

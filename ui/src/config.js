@@ -20,6 +20,8 @@ const defaultConfig = {
   enableStarRating: true,
   defaultTheme: 'Dark',
   defaultLanguage: '',
+  defaultLayout: 'spotify',
+  accentColor: '#1ed760',
   defaultUIVolume: 100,
   uiSearchDebounceMs: 200,
   uiCoverArtSize: 600,

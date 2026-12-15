@@ -11,6 +11,8 @@ import { HotKeys } from 'react-hotkeys'
 import dataProvider from './dataProvider'
 import authProvider from './authProvider'
 import { Layout, Login, Logout } from './layout'
+import SpotifyLayout from './layout/SpotifyLayout'
+import { getLayoutPreference } from './layout/layoutPreference'
 import transcoding from './transcoding'
 import player from './player'
 import user from './user'
@@ -52,6 +54,7 @@ import missing from './missing/index.js'
 import { useEffect } from 'react'
 
 const history = createHashHistory()
+const layout = getLayoutPreference() === 'classic' ? Layout : SpotifyLayout
 
 if (config.gaTrackingId) {
   ReactGA.initialize(config.gaTrackingId)
@@ -118,7 +121,7 @@ const Admin = (props) => {
       i18nProvider={i18nProvider}
       customRoutes={customRoutes}
       history={history}
-      layout={Layout}
+      layout={layout}
       loginPage={Login}
       logoutButton={Logout}
       {...props}

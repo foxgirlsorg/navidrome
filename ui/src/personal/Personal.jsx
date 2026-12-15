@@ -4,6 +4,8 @@ import { makeStyles } from '@material-ui/core/styles'
 import { SelectLanguage } from './SelectLanguage'
 import { SelectDateFormat } from './SelectDateFormat'
 import { SelectTheme } from './SelectTheme'
+import { SelectLayout } from './SelectLayout'
+import { SelectAccent } from './SelectAccent'
 import { SelectDefaultView } from './SelectDefaultView'
 import { NotificationsToggle } from './NotificationsToggle'
 import { LastfmScrobbleToggle } from './LastfmScrobbleToggle'
@@ -26,6 +28,8 @@ const Personal = () => {
       />
       <SimpleForm toolbar={null} variant={'outlined'}>
         <SelectTheme />
+        <SelectLayout />
+        <SelectAccent />
         <SelectLanguage />
         <SelectDateFormat />
         <SelectDefaultView />
