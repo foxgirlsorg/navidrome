@@ -11,6 +11,8 @@ import {
 import ViewListIcon from '@material-ui/icons/ViewList'
 import AlbumIcon from '@material-ui/icons/Album'
 import VpnKeyIcon from '@material-ui/icons/VpnKey'
+import PaletteIcon from '@material-ui/icons/Palette'
+import SettingsIcon from '@material-ui/icons/Settings'
 import SubMenu from './SubMenu'
 import { humanize, pluralize } from 'inflection'
 import albumLists from '../album/albumLists'
@@ -150,8 +152,28 @@ const Menu = ({ dense = false }) => {
         <MenuItemLink
           to="/siteconfig/auth"
           activeClassName={classes.active}
-          primaryText={translate('siteconfig.name')}
+          primaryText={translate('siteconfig.menu.auth')}
           leftIcon={<VpnKeyIcon />}
+          sidebarIsOpen={open}
+          dense={dense}
+        />
+      )}
+      {permissions === 'admin' && (
+        <MenuItemLink
+          to="/siteconfig/branding"
+          activeClassName={classes.active}
+          primaryText={translate('siteconfig.menu.branding')}
+          leftIcon={<PaletteIcon />}
+          sidebarIsOpen={open}
+          dense={dense}
+        />
+      )}
+      {permissions === 'admin' && (
+        <MenuItemLink
+          to="/siteconfig/settings"
+          activeClassName={classes.active}
+          primaryText={translate('siteconfig.menu.settings')}
+          leftIcon={<SettingsIcon />}
           sidebarIsOpen={open}
           dense={dense}
         />

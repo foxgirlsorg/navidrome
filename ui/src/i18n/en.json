@@ -704,6 +704,11 @@
     "about": "About"
   },
   "siteconfig": {
+    "menu": {
+      "auth": "Auth providers",
+      "branding": "Branding",
+      "settings": "Server settings"
+    },
     "name": "Authentication providers",
     "description": "Configure OpenID Connect and OAuth 2.0 providers that users can sign in with. Changes take effect after saving.",
     "redirectUrl": "Redirect URL",
@@ -751,7 +756,67 @@
     },
     "saved": "Authentication providers saved",
     "saveError": "Could not save providers: %{error}",
-    "loadError": "Could not load providers: %{error}"
+    "loadError": "Could not load providers: %{error}",
+    "branding": {
+      "description": "Change the site name, theme colours and images. Text changes take effect after reloading the page.",
+      "fields": {
+        "siteName": "Site name",
+        "shortName": "Short name",
+        "description": "Description",
+        "themeColor": "Theme colour",
+        "backgroundColor": "Background colour"
+      },
+      "assets": {
+        "logo": "Logo",
+        "icon": "App icon",
+        "album_placeholder": "Album placeholder",
+        "artist_placeholder": "Artist placeholder",
+        "login_background": "Login background"
+      },
+      "assetHelp": {
+        "logo": "Shown on the login page and in the app.",
+        "icon": "Used for the favicon and home screen icon. A 512x512 PNG works best.",
+        "album_placeholder": "Shown when an album has no cover art.",
+        "artist_placeholder": "Shown when an artist has no image.",
+        "login_background": "Background image of the login page."
+      },
+      "default": "Default",
+      "custom": "Custom",
+      "upload": "Upload",
+      "reset": "Reset",
+      "save": "Save",
+      "saved": "Branding saved",
+      "saveError": "Could not save branding: %{error}",
+      "loadError": "Could not load branding: %{error}",
+      "assetSaved": "Image updated",
+      "assetReset": "Image reset to default",
+      "assetError": "Could not update image: %{error}",
+      "assetTooLarge": "The image must be 8 MB or smaller",
+      "cacheHint": "Icon and cover changes can take a while to show up. Do a hard refresh (Ctrl+F5) or clear the browser cache if you still see the old image.",
+      "adminOnly": "Only administrators can change branding."
+    },
+    "settings": {
+      "description": "Server settings stored in the admin panel override the defaults. Settings locked by the config file or environment variables cannot be changed here.",
+      "search": "Search by key",
+      "default": "Default: %{value}",
+      "overridden": "Overridden",
+      "locked": "Locked by config file or environment",
+      "unsaved": "Unsaved",
+      "reset": "Reset to default",
+      "undoReset": "Undo reset",
+      "pending": "%{count} unsaved change(s)",
+      "noChanges": "No unsaved changes",
+      "save": "Save",
+      "saved": "Server settings saved",
+      "saveError": "Could not save settings: %{error}",
+      "loadError": "Could not load settings: %{error}",
+      "restartBanner": "Restart Navidrome to apply",
+      "developerWarning": "Developer settings are intended for debugging and can affect stability or security. Change them only if you know what you are doing.",
+      "invalidNumber": "Enter a valid number",
+      "empty": "No server settings found.",
+      "noResults": "No settings match your search.",
+      "adminOnly": "Only administrators can change server settings."
+    }
   },
   "player": {
     "playListsText": "Play Queue",
