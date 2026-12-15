@@ -12,6 +12,7 @@ import { LastfmScrobbleToggle } from './LastfmScrobbleToggle'
 import { ListenBrainzScrobbleToggle } from './ListenBrainzScrobbleToggle'
 import config from '../config'
 import { ReplayGainToggle } from './ReplayGainToggle'
+import ProfilePicture from './ProfilePicture'
 
 const useStyles = makeStyles({
   root: { marginTop: '1em' },
@@ -27,6 +28,7 @@ const Personal = () => {
         title={config.siteName + ' - ' + translate('menu.personal.name')}
       />
       <SimpleForm toolbar={null} variant={'outlined'}>
+        <ProfilePicture />
         <SelectTheme />
         <SelectLayout />
         <SelectAccent />
