@@ -5,6 +5,7 @@ import PaletteIcon from '@material-ui/icons/Palette'
 import SettingsIcon from '@material-ui/icons/Settings'
 import DashboardIcon from '@material-ui/icons/Dashboard'
 import CloudQueueIcon from '@material-ui/icons/CloudQueue'
+import ShareIcon from '@material-ui/icons/Share'
 
 const matchExact = (path) => (pathname) => pathname === path
 
@@ -53,6 +54,13 @@ export const adminItems = [
     label: 'Branding',
     icon: PaletteIcon,
     match: matchSection('/admin/branding'),
+  },
+  {
+    key: 'share-page',
+    to: '/admin/share-page',
+    label: 'Share page',
+    icon: ShareIcon,
+    match: matchSection('/admin/share-page'),
   },
   {
     key: 'settings',

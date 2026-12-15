@@ -12,6 +12,7 @@ import ViewListIcon from '@material-ui/icons/ViewList'
 import AlbumIcon from '@material-ui/icons/Album'
 import VpnKeyIcon from '@material-ui/icons/VpnKey'
 import PaletteIcon from '@material-ui/icons/Palette'
+import ShareIcon from '@material-ui/icons/Share'
 import SettingsIcon from '@material-ui/icons/Settings'
 import SubMenu from './SubMenu'
 import { humanize, pluralize } from 'inflection'
@@ -164,6 +165,16 @@ const Menu = ({ dense = false }) => {
           activeClassName={classes.active}
           primaryText={translate('siteconfig.menu.branding')}
           leftIcon={<PaletteIcon />}
+          sidebarIsOpen={open}
+          dense={dense}
+        />
+      )}
+      {permissions === 'admin' && (
+        <MenuItemLink
+          to="/admin/share-page"
+          activeClassName={classes.active}
+          primaryText={translate('siteconfig.menu.sharePage')}
+          leftIcon={<ShareIcon />}
           sidebarIsOpen={open}
           dense={dense}
         />

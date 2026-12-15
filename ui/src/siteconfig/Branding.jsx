@@ -1,51 +1,40 @@
 import React, { useEffect, useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import { Title, useNotify, usePermissions, useTranslate } from 'react-admin'
 import {
   Button,
   Card,
-  CardActions,
   CardContent,
   CircularProgress,
-  Checkbox,
-  FormControlLabel,
+  Link,
   TextField,
   Typography,
   makeStyles,
 } from '@material-ui/core'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
-import PublishIcon from '@material-ui/icons/Publish'
-import RestoreIcon from '@material-ui/icons/Restore'
 import SaveIcon from '@material-ui/icons/Save'
 // eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
 import config from '../config'
-import { baseUrl } from '../utils'
+import {
+  BRANDING_URL,
+  MAX_ASSET_BYTES,
+  SITECONFIG_URL,
+  errorMessage,
+} from './brandingCommon'
+import { AssetCard } from './brandingShared'
 
-const SITECONFIG_URL = '/api/siteconfig'
-const BRANDING_URL = '/api/siteconfig/branding'
-const MAX_ASSET_BYTES = 8 * 1024 * 1024
-const ASSET_TYPES = 'image/png,image/jpeg,image/webp,image/gif'
 const ASSET_SLOTS = [
   'logo',
   'icon',
   'album_placeholder',
   'artist_placeholder',
   'login_background',
-  'share_background',
 ]
 const TEXT_FIELDS = ['siteName', 'shortName', 'description']
 const COLOR_FIELDS = ['themeColor', 'backgroundColor', 'accentColor']
 const SELECT_FIELDS = ['defaultLayout']
-const SHARE_COLOR_FIELDS = ['shareAccent', 'shareBackground']
-const SHARE_TEXT_FIELDS = ['shareHeading', 'shareFooter']
-const SHARE_BOOL_FIELD = 'shareHideCover'
-const FORM_FIELDS = [
-  ...TEXT_FIELDS,
-  ...COLOR_FIELDS,
-  ...SELECT_FIELDS,
-  ...SHARE_COLOR_FIELDS,
-  ...SHARE_TEXT_FIELDS,
-]
+const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS, ...SELECT_FIELDS]
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 const DEFAULT_ACCENT = '#1ed760'
 const COLOR_DEFAULTS = { accentColor: DEFAULT_ACCENT }
@@ -57,17 +46,6 @@ const FIELD_FALLBACKS = {
   backgroundColor: { _: 'Background color' },
   accentColor: { _: 'Accent color' },
   defaultLayout: { _: 'Default layout' },
-  shareAccent: { _: 'Share page accent color' },
-  shareBackground: { _: 'Share page background color' },
-  shareHeading: { _: 'Heading text' },
-  shareFooter: { _: 'Footer text' },
-  shareHideCover: { _: 'Hide cover art' },
-}
-const ASSET_FALLBACKS = {
-  share_background: {
-    label: 'Share page background',
-    help: 'Full-page image behind the shared player. Shown under the background colour if both are set.',
-  },
 }
 const LAYOUT_OPTIONS = [
   { value: '', key: 'default', text: 'Spotify-style (default)' },
@@ -85,10 +63,6 @@ const useStyles = makeStyles((theme) => ({
     columnGap: theme.spacing(2),
   },
   wide: { gridColumn: '1 / -1' },
-  sectionTitle: {
-    marginTop: theme.spacing(2),
-    marginBottom: theme.spacing(1),
-  },
   accentPreview: {
     display: 'flex',
     alignItems: 'center',
@@ -130,8 +104,6 @@ const useStyles = makeStyles((theme) => ({
     flexShrink: 0,
     marginTop: theme.spacing(0.5),
   },
-  card: { display: 'flex', flexDirection: 'column' },
-  cardBody: { flexGrow: 1 },
   toolbar: {
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(3),
@@ -142,120 +114,18 @@ const useStyles = makeStyles((theme) => ({
     gap: theme.spacing(2),
     marginBottom: theme.spacing(2),
   },
-  preview: {
-    height: 120,
-    marginTop: theme.spacing(1),
-    marginBottom: theme.spacing(1),
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: `1px dashed ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    overflow: 'hidden',
-  },
-  previewImg: {
-    maxWidth: '100%',
-    maxHeight: '100%',
-    objectFit: 'contain',
-  },
 }))
-
-const errorMessage = (e) => (e && e.body && e.body.error) || e.message
 
 const isDarkColor = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   return 0.299 * r + 0.587 * g + 0.114 * b < 128
 }
 
-const textValues = (branding = {}) => ({
-  ...FORM_FIELDS.reduce(
+const textValues = (branding = {}) =>
+  FORM_FIELDS.reduce(
     (values, field) => ({ ...values, [field]: branding[field] || '' }),
     {},
-  ),
-  [SHARE_BOOL_FIELD]: Boolean(branding[SHARE_BOOL_FIELD]),
-})
-
-const AssetCard = ({ slot, asset, onUpload, onReset }) => {
-  const translate = useTranslate()
-  const classes = useStyles()
-  const [busy, setBusy] = useState(false)
-  const fallback = ASSET_FALLBACKS[slot] || {}
-  const label = translate(`siteconfig.branding.assets.${slot}`, {
-    _: fallback.label || slot,
-  })
-
-  const handleFile = (e) => {
-    const file = e.target.files && e.target.files[0]
-    // Clear the input so picking the same file again still fires onChange
-    e.target.value = ''
-    if (!file) {
-      return
-    }
-    setBusy(true)
-    onUpload(slot, file).finally(() => setBusy(false))
-  }
-
-  const handleReset = () => {
-    setBusy(true)
-    onReset(slot).finally(() => setBusy(false))
-  }
-
-  return (
-    <Card className={classes.card}>
-      <CardContent className={classes.cardBody}>
-        <Typography variant="subtitle1">{label}</Typography>
-        <div className={classes.preview}>
-          {asset ? (
-            <img
-              src={baseUrl(
-                `/app/branding/${slot}?v=${encodeURIComponent(asset.updatedAt)}`,
-              )}
-              alt={label}
-              className={classes.previewImg}
-            />
-          ) : (
-            <Typography variant="body2" color="textSecondary">
-              {translate('siteconfig.branding.default')}
-            </Typography>
-          )}
-        </div>
-        <Typography variant="body2" color="textSecondary">
-          {translate(`siteconfig.branding.assetHelp.${slot}`, {
-            _: fallback.help || '',
-          })}
-        </Typography>
-      </CardContent>
-      <CardActions>
-        <Button
-          component="label"
-          size="small"
-          startIcon={<PublishIcon />}
-          disabled={busy}
-        >
-          {translate('siteconfig.branding.upload')}
-          <input
-            type="file"
-            hidden
-            accept={ASSET_TYPES}
-            onChange={handleFile}
-          />
-        </Button>
-        {asset && (
-          <Button
-            size="small"
-            color="secondary"
-            startIcon={<RestoreIcon />}
-            disabled={busy}
-            onClick={handleReset}
-          >
-            {translate('siteconfig.branding.reset')}
-          </Button>
-        )}
-        {busy && <CircularProgress size={20} />}
-      </CardActions>
-    </Card>
   )
-}
 
 const Branding = () => {
   const translate = useTranslate()
@@ -301,10 +171,6 @@ const Branding = () => {
   const setField = (field, value) =>
     setForm((values) => ({ ...values, [field]: value }))
 
-  const accent = HEX_COLOR.test(form.accentColor)
-    ? form.accentColor
-    : DEFAULT_ACCENT
-
   // fallback: colour shown by the picker when the field is empty;
   // placeholder: hint text shown in the field itself
   const renderColorField = (field, fallback, placeholder) => {
@@ -336,9 +202,18 @@ const Branding = () => {
     )
   }
 
+  const accent = HEX_COLOR.test(form.accentColor)
+    ? form.accentColor
+    : DEFAULT_ACCENT
+
+  // Send the whole object: the server replaces every field it is given, so
+  // settings owned by other pages (the share page, login CSS) must come along.
   const handleSave = () => {
     setSaving(true)
-    httpClient(BRANDING_URL, { method: 'PUT', body: JSON.stringify(form) })
+    httpClient(BRANDING_URL, {
+      method: 'PUT',
+      body: JSON.stringify({ ...branding, ...form }),
+    })
       .then(({ json }) => {
         setBranding(json)
         setForm(textValues(json))
@@ -450,45 +325,6 @@ const Branding = () => {
                 </TextField>
               ))}
             </div>
-            <Typography variant="h6" className={classes.sectionTitle}>
-              {translate('siteconfig.branding.share.title', {
-                _: 'Share page',
-              })}
-            </Typography>
-            <div className={classes.fields}>
-              {SHARE_TEXT_FIELDS.map((field) => (
-                <TextField
-                  key={field}
-                  fullWidth
-                  margin="dense"
-                  variant="outlined"
-                  label={translate(
-                    `siteconfig.branding.fields.${field}`,
-                    FIELD_FALLBACKS[field],
-                  )}
-                  value={form[field]}
-                  onChange={(e) => setField(field, e.target.value)}
-                />
-              ))}
-              {renderColorField('shareAccent', accent, accent)}
-              {renderColorField('shareBackground', null, '')}
-              <FormControlLabel
-                className={classes.wide}
-                control={
-                  <Checkbox
-                    color="primary"
-                    checked={form[SHARE_BOOL_FIELD]}
-                    onChange={(e) =>
-                      setField(SHARE_BOOL_FIELD, e.target.checked)
-                    }
-                  />
-                }
-                label={translate(
-                  `siteconfig.branding.fields.${SHARE_BOOL_FIELD}`,
-                  FIELD_FALLBACKS[SHARE_BOOL_FIELD],
-                )}
-              />
-            </div>
             <div className={classes.accentPreview}>
               <Typography variant="body2" color="textSecondary">
                 {translate('siteconfig.branding.accentPreview', {
@@ -521,6 +357,16 @@ const Branding = () => {
                 {translate('siteconfig.branding.save')}
               </Button>
             </div>
+            <Typography variant="body2" className={classes.hint}>
+              {translate('siteconfig.branding.sharePageHint', {
+                _: 'The share page has its own settings: colours, text, custom CSS and images.',
+              })}{' '}
+              <Link component={RouterLink} to="/admin/share-page">
+                {translate('siteconfig.sharePage.name', {
+                  _: 'Share page',
+                })}
+              </Link>
+            </Typography>
             <Typography variant="body2" className={classes.hint}>
               {translate('siteconfig.branding.cacheHint')}
             </Typography>

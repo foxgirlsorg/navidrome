@@ -21,8 +21,30 @@ import SaveIcon from '@material-ui/icons/Save'
 import httpClient from '../dataProvider/httpClient'
 import config from '../config'
 import { baseUrl } from '../utils'
+import ProviderIcon, { PROVIDER_ICON_KEYS } from '../common/ProviderIcon'
 
 const SITECONFIG_URL = '/api/siteconfig'
+
+// Brand names are not translated
+const ICON_LABELS = {
+  google: 'Google',
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  microsoft: 'Microsoft',
+  discord: 'Discord',
+  apple: 'Apple',
+  facebook: 'Facebook',
+  twitter: 'X (Twitter)',
+  okta: 'Okta',
+  auth0: 'Auth0',
+  keycloak: 'Keycloak',
+  authentik: 'authentik',
+  authelia: 'Authelia',
+  logto: 'Logto',
+  forgejo: 'Forgejo',
+  gitea: 'Gitea',
+}
+const BUILTIN_PREFIX = 'builtin:'
 
 const PRESETS = {
   google: {
@@ -83,6 +105,7 @@ const emptyProvider = () => ({
   iconUrl: '',
   autoCreate: false,
   linkByEmail: false,
+  linkByUsername: false,
   adminClaim: '',
   adminValue: '',
 })
@@ -97,14 +120,13 @@ const TEXT_FIELDS = [
   'usernameClaim',
   'nameClaim',
   'emailClaim',
-  'iconUrl',
   'adminClaim',
   'adminValue',
 ]
 
 const OIDC_FIELDS = ['issuer']
 const OAUTH2_FIELDS = ['authUrl', 'tokenUrl', 'userInfoUrl']
-const SWITCH_FIELDS = ['enabled', 'autoCreate', 'linkByEmail']
+const SWITCH_FIELDS = ['enabled', 'autoCreate', 'linkByEmail', 'linkByUsername']
 
 const useStyles = makeStyles((theme) => ({
   root: { marginTop: '1em', overflowX: 'hidden' },
@@ -132,7 +154,52 @@ const useStyles = makeStyles((theme) => ({
   hint: {
     marginBottom: theme.spacing(2),
   },
+  iconRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: theme.spacing(2),
+    marginTop: theme.spacing(1),
+  },
+  iconSelect: {
+    flex: 1,
+    minWidth: 0,
+  },
+  iconPreview: {
+    flexShrink: 0,
+    width: 56,
+    height: 56,
+    marginTop: theme.spacing(1),
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    border: `1px solid ${theme.palette.divider}`,
+  },
+  iconOption: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+  },
 }))
+
+// The icon select works out what the stored iconUrl means: '' is auto-detect, a builtin:
+// value is a built-in icon, and anything else is a custom URL.
+const iconSelection = (provider, customIcon) => {
+  if (customIcon) {
+    return 'custom'
+  }
+  const url = provider.iconUrl || ''
+  if (!url) {
+    return 'auto'
+  }
+  if (
+    url.startsWith(BUILTIN_PREFIX) &&
+    PROVIDER_ICON_KEYS.includes(url.slice(BUILTIN_PREFIX.length))
+  ) {
+    return url
+  }
+  return 'custom'
+}
 
 const errorMessage = (e) => (e && e.body && e.body.error) || e.message
 
@@ -147,6 +214,9 @@ const AuthProviders = () => {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [presetAnchor, setPresetAnchor] = useState(null)
+  // Providers whose icon select is on "Custom URL", keyed by index. Needed because an empty
+  // custom URL is stored as '', which would otherwise read back as auto-detect.
+  const [customIcons, setCustomIcons] = useState({})
 
   useEffect(() => {
     if (!isAdmin) {
@@ -176,8 +246,36 @@ const AuthProviders = () => {
       list.map((p, i) => (i === index ? { ...p, ...patch } : p)),
     )
 
-  const removeProvider = (index) =>
+  const removeProvider = (index) => {
     setProviders((list) => list.filter((_, i) => i !== index))
+    setCustomIcons((flags) => {
+      const next = {}
+      Object.keys(flags).forEach((key) => {
+        const i = Number(key)
+        if (i < index) next[i] = true
+        else if (i > index) next[i - 1] = true
+      })
+      return next
+    })
+  }
+
+  const setIconSelection = (index, value) => {
+    if (value === 'custom') {
+      const current = providers[index].iconUrl || ''
+      // Starting a custom URL clears a built-in choice so the text field starts empty
+      updateProvider(index, {
+        iconUrl: current.startsWith(BUILTIN_PREFIX) ? '' : current,
+      })
+      setCustomIcons((flags) => ({ ...flags, [index]: true }))
+      return
+    }
+    setCustomIcons((flags) => {
+      const next = { ...flags }
+      delete next[index]
+      return next
+    })
+    updateProvider(index, { iconUrl: value === 'auto' ? '' : value })
+  }
 
   const uniqueId = (base) => {
     let id = base
@@ -244,6 +342,65 @@ const AuthProviders = () => {
     />
   )
 
+  const renderIconPicker = (index, provider) => {
+    const selection = iconSelection(provider, customIcons[index])
+    return (
+      <>
+        <div className={classes.iconRow}>
+          <TextField
+            select
+            margin="dense"
+            variant="outlined"
+            className={classes.iconSelect}
+            label={translate('siteconfig.icon.label', { _: 'Icon' })}
+            helperText={translate('siteconfig.icon.help', {
+              _: 'Auto-detect picks an icon from the provider ID, name or issuer',
+            })}
+            value={selection}
+            onChange={(e) => setIconSelection(index, e.target.value)}
+          >
+            <MenuItem value="auto">
+              {translate('siteconfig.icon.auto', { _: 'Auto-detect' })}
+            </MenuItem>
+            {PROVIDER_ICON_KEYS.map((key) => (
+              <MenuItem key={key} value={`${BUILTIN_PREFIX}${key}`}>
+                <span className={classes.iconOption}>
+                  <ProviderIcon
+                    provider={{ iconUrl: `${BUILTIN_PREFIX}${key}` }}
+                    size={20}
+                  />
+                  {ICON_LABELS[key] ||
+                    translate('siteconfig.icon.generic', { _: 'Generic' })}
+                </span>
+              </MenuItem>
+            ))}
+            <MenuItem value="custom">
+              {translate('siteconfig.icon.custom', { _: 'Custom URL…' })}
+            </MenuItem>
+          </TextField>
+          <div
+            className={classes.iconPreview}
+            title={translate('siteconfig.icon.preview', { _: 'Preview' })}
+          >
+            <ProviderIcon provider={provider} size={28} />
+          </div>
+        </div>
+        {selection === 'custom' && (
+          <TextField
+            fullWidth
+            margin="dense"
+            variant="outlined"
+            label={translate('siteconfig.icon.customUrl', {
+              _: 'Icon URL (http(s) or /path)',
+            })}
+            value={provider.iconUrl || ''}
+            onChange={(e) => updateProvider(index, { iconUrl: e.target.value })}
+          />
+        )}
+      </>
+    )
+  }
+
   const renderSwitch = (index, provider, field) => (
     <FormControlLabel
       key={field}
@@ -288,6 +445,7 @@ const AuthProviders = () => {
               .concat(typeFields, TEXT_FIELDS.slice(2))
               .map((field) => renderField(index, provider, field))}
           </div>
+          {renderIconPicker(index, provider)}
           <div className={classes.switches}>
             {SWITCH_FIELDS.map((field) => renderSwitch(index, provider, field))}
           </div>

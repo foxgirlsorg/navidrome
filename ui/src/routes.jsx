@@ -3,6 +3,7 @@ import { Route, Redirect } from 'react-router-dom'
 import Personal from './personal/Personal'
 import AuthProviders from './siteconfig/AuthProviders'
 import Branding from './siteconfig/Branding'
+import SharePage from './siteconfig/SharePage'
 import ServerSettings from './siteconfig/ServerSettings'
 import Storage from './siteconfig/Storage'
 import AdminHome from './shell/AdminHome'
@@ -27,6 +28,12 @@ const routes = [
     path="/admin/branding"
     render={() => <Branding />}
     key={'siteconfig-branding'}
+  />,
+  <Route
+    exact
+    path="/admin/share-page"
+    render={() => <SharePage />}
+    key={'siteconfig-share-page'}
   />,
   <Route
     exact

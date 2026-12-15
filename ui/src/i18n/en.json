@@ -719,7 +719,8 @@
     "menu": {
       "auth": "Auth providers",
       "branding": "Branding",
-      "settings": "Server settings"
+      "settings": "Server settings",
+      "sharePage": "Share page"
     },
     "name": "Authentication providers",
     "description": "Configure OpenID Connect and OAuth 2.0 providers that users can sign in with. Changes take effect after saving.",
@@ -763,8 +764,18 @@
       "iconUrl": "Icon URL",
       "autoCreate": "Create users automatically",
       "linkByEmail": "Link to existing user by email",
+      "linkByUsername": "Link to existing user by username or nickname",
       "adminClaim": "Admin claim",
       "adminValue": "Admin claim value"
+    },
+    "icon": {
+      "label": "Icon",
+      "help": "Auto-detect picks an icon from the provider ID, name or issuer",
+      "auto": "Auto-detect",
+      "custom": "Custom URL…",
+      "customUrl": "Icon URL (http(s) or /path)",
+      "generic": "Generic",
+      "preview": "Preview"
     },
     "saved": "Authentication providers saved",
     "saveError": "Could not save providers: %{error}",
@@ -785,14 +796,18 @@
         "icon": "App icon",
         "album_placeholder": "Album placeholder",
         "artist_placeholder": "Artist placeholder",
-        "login_background": "Login background"
+        "login_background": "Login background",
+        "share_logo": "Share page logo",
+        "share_background": "Share page background"
       },
       "assetHelp": {
         "logo": "Shown on the login page and in the app.",
         "icon": "Used for the favicon and home screen icon. A 512x512 PNG works best.",
         "album_placeholder": "Shown when an album has no cover art.",
         "artist_placeholder": "Shown when an artist has no image.",
-        "login_background": "Background image of the login page."
+        "login_background": "Background image of the login page.",
+        "share_logo": "Small logo shown above the shared player.",
+        "share_background": "Full-page image behind the shared player. Shown under the background colour if both are set."
       },
       "default": "Default",
       "custom": "Custom",
@@ -813,7 +828,34 @@
         "spotify": "Spotify-style",
         "classic": "Classic"
       },
-      "accentPreview": "Accent preview"
+      "accentPreview": "Accent preview",
+      "sharePageHint": "The share page has its own settings: colours, text, custom CSS and images."
+    },
+    "sharePage": {
+      "name": "Share page",
+      "description": "Style the page that people see when they open a shared link: colours, text, custom CSS and images.",
+      "brandingLink": "Site-wide branding",
+      "fields": {
+        "shareAccent": "Accent color",
+        "shareBackground": "Background color",
+        "shareHeading": "Heading text",
+        "shareFooter": "Footer text",
+        "shareHideCover": "Hide cover art",
+        "shareCss": "Custom CSS"
+      },
+      "cssErrors": {
+        "tooLong": "Custom CSS is limited to 20000 bytes",
+        "closingTag": "Custom CSS must not contain a closing style tag"
+      },
+      "previewTitle": "Preview",
+      "previewHelp": "Sample track. Shows the form as it is now, before you save.",
+      "devices": {
+        "desktop": "Desktop",
+        "mobile": "Mobile"
+      },
+      "saved": "Share page saved",
+      "saveError": "Could not save share page: %{error}",
+      "loadError": "Could not load share page: %{error}"
     },
     "settings": {
       "description": "Server settings stored in the admin panel override the defaults. Settings locked by the config file or environment variables cannot be changed here.",
@@ -909,7 +951,8 @@
     "minutesAgo": "%{smart_count} minute ago |||| %{smart_count} minutes ago"
   },
   "login": {
-    "signInWith": "Sign in with %{name}"
+    "signInWith": "Sign in with %{name}",
+    "or": "or"
   },
   "help": {
     "title": "Navidrome Hotkeys",
