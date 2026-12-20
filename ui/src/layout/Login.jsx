@@ -46,6 +46,7 @@ const backgroundImage = loginBackgroundSrc
 
 // Dynamic values read the accent from the props passed to useStyles({ accent })
 const accentOf = (props) => props.accent
+import { saveReturnPath } from '../loginReturnPath'
 
 const useStyles = makeStyles(
   () => ({
@@ -241,6 +242,12 @@ const useStyles = makeStyles(
         margin: 0,
       },
     },
+    pluginLogins: {
+      marginTop: 16,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 12,
+    },
     message: {
       marginTop: 16,
       padding: '0 8px',
@@ -277,7 +284,43 @@ const startOidcLogin = (id) => {
   window.location.href = baseUrl(`/auth/oidc/${encodeURIComponent(id)}/login`)
 }
 
-const FormLogin = ({ loading, handleSubmit, validate }) => {
+const PluginLogins = ({ disabled }) => {
+  const classes = useStyles()
+  const { state } = useLocation()
+  if (!config.pluginLogins?.length) {
+    return null
+  }
+  return (
+    <div className={classes.pluginLogins}>
+      {config.pluginLogins.map(({ label, url }) => (
+        <Button
+          key={url}
+          href={url}
+          onClick={() => saveReturnPath(state)}
+          // Keeps focus in the form: blurring it shows "Required" and shifts this button from under the pointer
+          onMouseDown={(e) => e.preventDefault()}
+          variant="outlined"
+          disabled={disabled}
+          className={classes.sso}
+          fullWidth
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+PluginLogins.propTypes = {
+  disabled: PropTypes.bool,
+}
+
+const pluginLoginErrors = {
+  not_allowed: 'ra.auth.pluginLoginNotAllowed',
+  failed: 'ra.auth.pluginLoginFailed',
+}
+
+const FormLogin = ({ loading, handleSubmit, validate, hidePassword }) => {
   const translate = useTranslate()
   const accent = getAccentColor()
   const classes = useStyles({ accent })
@@ -315,47 +358,57 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                   dangerouslySetInnerHTML={{ __html: config.welcomeMessage }}
                 />
               )}
-              <div className={classes.form}>
-                <div className={`${classes.input} ${classes.field}`}>
-                  <Field
-                    autoFocus
-                    name="username"
-                    component={renderInput}
-                    label={translate('ra.auth.username')}
-                    disabled={loading}
-                    spellCheck={false}
-                  />
-                </div>
-                <div className={`${classes.input} ${classes.field}`}>
-                  <Field
-                    name="password"
-                    component={renderInput}
-                    label={translate('ra.auth.password')}
-                    type="password"
-                    disabled={loading}
-                  />
-                </div>
-              </div>
-              <div className={classes.actions}>
-                <Button
-                  variant="contained"
-                  type="submit"
-                  color="primary"
-                  disabled={loading}
-                  className={classes.button}
-                  fullWidth
-                >
-                  {loading && (
-                    <CircularProgress size={22} thickness={3} color="inherit" />
-                  )}
-                  {translate('ra.auth.sign_in')}
-                </Button>
-              </div>
+              {!hidePassword && (
+                <>
+                  <div className={classes.form}>
+                    <div className={`${classes.input} ${classes.field}`}>
+                      <Field
+                        autoFocus
+                        name="username"
+                        component={renderInput}
+                        label={translate('ra.auth.username')}
+                        disabled={loading}
+                        spellCheck={false}
+                      />
+                    </div>
+                    <div className={`${classes.input} ${classes.field}`}>
+                      <Field
+                        name="password"
+                        component={renderInput}
+                        label={translate('ra.auth.password')}
+                        type="password"
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+                  <div className={classes.actions}>
+                    <Button
+                      variant="contained"
+                      type="submit"
+                      color="primary"
+                      disabled={loading}
+                      className={classes.button}
+                      fullWidth
+                    >
+                      {loading && (
+                        <CircularProgress
+                          size={22}
+                          thickness={3}
+                          color="inherit"
+                        />
+                      )}
+                      {translate('ra.auth.sign_in')}
+                    </Button>
+                  </div>
+                </>
+              )}
               {!config.firstTime && authProviders.length > 0 && (
                 <>
-                  <div className={classes.divider}>
-                    {translate('login.or', { _: 'or' })}
-                  </div>
+                  {!hidePassword && (
+                    <div className={classes.divider}>
+                      {translate('login.or', { _: 'or' })}
+                    </div>
+                  )}
                   <div className={classes.providers}>
                     {authProviders.map((provider) => (
                       <Button
@@ -376,6 +429,7 @@ const FormLogin = ({ loading, handleSubmit, validate }) => {
                   </div>
                 </>
               )}
+              <PluginLogins disabled={loading} />
             </Card>
             <Notification />
           </div>
@@ -574,6 +628,18 @@ const Login = ({ location }) => {
       })
   }, [search, history, notify, dispatch])
 
+  useEffect(() => {
+    if (!config.loginError) {
+      return
+    }
+    notify(
+      pluginLoginErrors[config.loginError] || pluginLoginErrors.failed,
+      'warning',
+    )
+    // Shown once: the server sends it only on the page load that follows a failed plugin login
+    delete config.loginError
+  }, [notify])
+
   const handleSubmit = useCallback(
     (auth) => {
       setLoading(true)
@@ -636,11 +702,17 @@ const Login = ({ location }) => {
       />
     )
   }
+  // Opening #/login?password shows the form anyway, for when the identity provider is down
+  const hidePassword =
+    config.hidePasswordLogin &&
+    config.pluginLogins?.length > 0 &&
+    !new URLSearchParams(location.search).has('password')
   return (
     <FormLogin
       handleSubmit={handleSubmit}
       validate={validateLogin}
       loading={loading}
+      hidePassword={hidePassword}
     />
   )
 }
