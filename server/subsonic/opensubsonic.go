@@ -23,6 +23,7 @@ func (api *Router) GetOpenSubsonicExtensions(_ *http.Request) (*responses.Subson
 			Name: "sonicSimilarity", Versions: []int32{1},
 		})
 	}
+	extensions = append(extensions, forkExtensions...)
 	response.OpenSubsonicExtensions = &extensions
 	return response, nil
 }
