@@ -1010,6 +1010,18 @@
     "targetBlocked": "Open that device and press play to continue there.",
     "unreachable": "That device is not reachable",
     "unavailable": "This song is not available to you",
-    "sessionFailed": "That did not work. Check the session code."
+    "sessionFailed": "That did not work. Check the session code.",
+    "lyrics": "Lyrics",
+    "queue": "Queue",
+    "noLyrics": "No lyrics for this song",
+    "shuffle": "Shuffle",
+    "repeat": "Repeat",
+    "mute": "Mute",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "favourite": "Favourite",
+    "queueSummary": "%{at} of %{count} songs, %{minutes} min to come",
+    "saveQueue": "Save as a playlist",
+    "clear": "Clear"
   }
 }

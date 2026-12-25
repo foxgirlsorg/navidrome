@@ -17,6 +17,8 @@ const initialState = {
   panelOpen: false,
   chosen: null,
   barVisible: false,
+  side: null,
+  fullscreen: false,
 }
 
 export const connectReducer = (state = initialState, action) => {

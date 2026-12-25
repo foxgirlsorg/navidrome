@@ -23,6 +23,8 @@ import MobileDrawer from './MobileDrawer'
 import ErrorBoundary from './ErrorBoundary'
 import { useCoverGlow } from './useCoverTint'
 import { useActionTitles } from './useActionTitles'
+import { SIDE_WIDTH } from '../playerbar/SidePanel'
+import { usePlayerBar } from '../playerbar/usePlayerBar'
 
 const accent = getShellAccent()
 const PLAYER_HEIGHT = 84
@@ -37,6 +39,7 @@ const useStyles = makeStyles((theme) => ({
     display: 'grid',
     gridTemplateColumns: '232px minmax(0, 1fr)',
     paddingBottom: (p) => (p.queue ? PLAYER_HEIGHT : 0),
+    paddingRight: (p) => (p.side ? SIDE_WIDTH : 0),
     [theme.breakpoints.down('sm')]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
       padding: 0,
@@ -100,7 +103,9 @@ const Frame = ({ children }) => {
   const queue = useSelector(
     (s) => (s.player?.queue || []).length > 0 || !!s.connect?.barVisible,
   )
-  const classes = useStyles({ queue })
+  const playerBar = usePlayerBar()
+  const side = useSelector((s) => !!s.connect?.side) && playerBar && queue
+  const classes = useStyles({ queue, side })
   const { pathname } = useLocation()
   const mobile = useMediaQuery((t) => t.breakpoints.down('sm'))
   const admin = isAdminPath(pathname)

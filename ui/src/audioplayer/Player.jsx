@@ -28,6 +28,8 @@ import {
 } from '../actions'
 import PlayerToolbar from './PlayerToolbar'
 import ConnectAgent from '../connect/ConnectAgent'
+import LocalPlayer from '../playerbar/LocalPlayer'
+import { usePlayerBar } from '../playerbar/usePlayerBar'
 import { sendNotification } from '../utils'
 import subsonic from '../subsonic'
 import locale from './locale'
@@ -60,6 +62,9 @@ const PlayerInstance = () => {
     )
 
   const { authenticated } = useAuthState()
+  const playerRef = useRef(null)
+  const playerBar = usePlayerBar()
+  const remoteShown = useSelector((s) => !!s.connect?.barVisible)
 
   // Keep a ref to playerState so the mount effect can read the latest value
   // without re-triggering on every queue/position change
@@ -470,7 +475,11 @@ const PlayerInstance = () => {
   return (
     <ThemeProvider theme={createMuiTheme(theme)}>
       {authenticated && <ConnectAgent audioInstance={audioInstance} />}
+      {visible && playerBar && !remoteShown && (
+        <LocalPlayer audioInstance={audioInstance} playerRef={playerRef} />
+      )}
       <ReactJkMusicPlayer
+        ref={playerRef}
         {...options}
         className={classes.player}
         onAudioListsChange={onAudioListsChange}

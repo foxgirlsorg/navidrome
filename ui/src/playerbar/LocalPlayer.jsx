@@ -1,0 +1,173 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { useGetOne, useTranslate } from 'react-admin'
+import { IconButton } from '@material-ui/core'
+import {
+  ThemeProvider,
+  createMuiTheme,
+  makeStyles,
+} from '@material-ui/core/styles'
+import FavoriteIcon from '@material-ui/icons/Favorite'
+import { useToggleLove } from '../common'
+import config from '../config'
+import { getShellAccent } from '../layout/layoutPreference'
+import spotifyTheme from '../themes/spotifyLayout'
+import { HeartIcon } from '../shell/icons'
+import subsonic from '../subsonic'
+import Bar from './Bar'
+import FullScreen from './FullScreen'
+import Lyrics from './Lyrics'
+import { cycleRepeat, repeatOf, toggleShuffle } from './modes'
+import SidePanel from './SidePanel'
+
+const useStyles = makeStyles({
+  '@global': {
+    // The old player stays as the engine, out of sight.
+    '.react-jinke-music-player-main .music-player-panel, .react-jinke-music-player-main .audio-lists-panel, .react-jinke-music-player-main .music-player-lyric':
+      { display: 'none !important' },
+  },
+})
+
+const useTick = (ms) => {
+  const [, set] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => set((n) => n + 1), ms)
+    return () => clearInterval(timer)
+  }, [ms])
+}
+
+const Heart = ({ id }) => {
+  const translate = useTranslate()
+  const { data } = useGetOne('song', id)
+  const [toggle, loading] = useToggleLove('song', data)
+  if (!config.enableFavourites) return null
+  return (
+    <IconButton
+      size="small"
+      color={data?.starred ? 'primary' : 'inherit'}
+      aria-label={translate('connect.favourite')}
+      aria-pressed={!!data?.starred}
+      disabled={loading || !data}
+      onClick={toggle}
+    >
+      {data?.starred ? (
+        <FavoriteIcon fontSize="small" />
+      ) : (
+        <HeartIcon fontSize="small" />
+      )}
+    </IconButton>
+  )
+}
+
+// `playerRef` is the old player, asked to change the queue it owns.
+const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
+  useStyles()
+  useTick(250)
+  const dispatch = useDispatch()
+  const player = useSelector((s) => s.player)
+  const { side, fullscreen } = useSelector((s) => s.connect)
+  const queueActions = useMemo(() => {
+    const drop = (key) =>
+      playerRef.current?.onDeleteAudioLists(key)({ stopPropagation() {} })
+    return {
+      onJump: (i) => audio?.playByIndex(i),
+      onRemove: (item) => {
+        // The old player has its own keys, and clears everything without one.
+        const key = playerRef.current?.state.audioLists.find(
+          (a) => a.uuid === item.uuid,
+        )?.__PLAYER_KEY__
+        if (key) drop(key)
+      },
+      onClear: () => drop(),
+      onMove: (oldIndex, newIndex) =>
+        playerRef.current?.onAudioListsSortEnd({ oldIndex, newIndex }),
+    }
+  }, [audio, playerRef])
+  const current = player.current?.uuid
+    ? player.current
+    : player.queue[Math.max(0, player.savedPlayIndex || 0)]
+  if (!audio || !current) return null
+
+  const song = current.song || {}
+  const radio = current.isRadio
+  const id = radio ? undefined : current.trackId
+  const position = audio.currentTime || 0
+  const duration = radio ? 0 : current.duration || audio.duration || 0
+  const seek = (s) => {
+    audio.currentTime = s
+  }
+  const transport = {
+    playing: !audio.paused,
+    onToggle: () => audio.togglePlay(),
+    onPrev: () => audio.playPrev(),
+    onNext: () => audio.playNext(),
+    shuffle: player.mode === 'shufflePlay',
+    onShuffle: () => dispatch(toggleShuffle(player.mode)),
+    repeat: repeatOf(player.mode),
+    onRepeat: () => dispatch(cycleRepeat(player.mode)),
+  }
+  const lyrics = (large) => (
+    <Lyrics
+      key={id}
+      songId={id}
+      position={position}
+      onSeek={seek}
+      large={large}
+    />
+  )
+  const title = current.name || song.title
+  const artist = current.singer || song.artist
+
+  return (
+    <>
+      <Bar
+        {...transport}
+        cover={current.cover}
+        title={title}
+        titleTo={song.albumId && `/album/${song.albumId}/show`}
+        artist={artist}
+        artistTo={song.artistId && `/artist/${song.artistId}/show`}
+        heart={id && <Heart id={id} />}
+        position={position}
+        duration={duration}
+        onSeek={seek}
+        seekDisabled={radio}
+        volume={audio.muted ? 0 : audio.volume}
+        onVolume={(v) => {
+          audio.muted = false
+          audio.volume = v
+        }}
+      />
+      {side && <SidePanel lyrics={lyrics(false)} queue={queueActions} />}
+      {fullscreen && (
+        <FullScreen
+          cover={
+            id
+              ? subsonic.getCoverArtUrl({ id, album: true }, 800)
+              : current.cover
+          }
+          title={title}
+          artist={artist}
+          lyrics={lyrics(true)}
+          progress={{ position, duration, onSeek: seek }}
+          transport={transport}
+        />
+      )}
+    </>
+  )
+}
+
+// It sits inside the old player's theme, so it brings the layout's own.
+const Themed = (props) => {
+  const theme = useMemo(
+    () => createMuiTheme(spotifyTheme(getShellAccent())),
+    [],
+  )
+  return (
+    <ThemeProvider theme={theme}>
+      <LocalPlayer {...props} />
+    </ThemeProvider>
+  )
+}
+
+export default Themed

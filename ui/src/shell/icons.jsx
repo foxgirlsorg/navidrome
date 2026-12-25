@@ -99,3 +99,37 @@ export const PaletteIcon = outline(
   </>,
 )
 export const BackIcon = outline(<path d="m12 19-7-7 7-7M19 12H5" />)
+export const ShuffleIcon = outline(
+  <path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h2c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M2 6h2c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />,
+)
+export const RepeatIcon = outline(
+  <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />,
+)
+export const RepeatOneIcon = outline(
+  <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3M11 10h1v4" />,
+)
+export const MicIcon = outline(
+  <>
+    <path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5" />
+    <circle cx="16" cy="7" r="5" />
+  </>,
+)
+export const QueueIcon = outline(
+  <path d="M16 12H3M16 6H3M11 18H3M16 14v7l5-3.500z" />,
+)
+export const VolumeIcon = outline(
+  <path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />,
+)
+export const MuteIcon = outline(
+  <path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6" />,
+)
+export const DevicesIcon = outline(
+  <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8M10 19v-3.96M7 19h5M18 12h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z" />,
+)
+export const MaximizeIcon = outline(
+  <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />,
+)
+export const MinimizeIcon = outline(
+  <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" />,
+)
+export const CloseIcon = outline(<path d="M18 6 6 18M6 6l12 12" />)

@@ -13,6 +13,11 @@ import { formatDuration } from '../utils'
 import { sendCommand } from './client'
 import { positionNow } from './logic'
 import { connectUi } from './reducer'
+import Bar from '../playerbar/Bar'
+import Lyrics from '../playerbar/Lyrics'
+import SidePanel from '../playerbar/SidePanel'
+import FullScreen from '../playerbar/FullScreen'
+import { usePlayerBar } from '../playerbar/usePlayerBar'
 
 const useStyles = makeStyles((theme) => ({
   '@global': {
@@ -77,6 +82,79 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
     )
   const canControl = !!remote || session.guestControl
   const position = drag ?? positionNow(state, age, receivedAt, now)
+  const playerBar = usePlayerBar()
+  const { side, fullscreen } = useSelector((s) => s.connect)
+  const where = remote
+    ? translate('connect.playingOn', { device: remote.name })
+    : translate('connect.inSession', { user: session.host })
+
+  if (playerBar) {
+    const seek = (s) => send({ action: 'seek', position: s })
+    const transport = {
+      playing: !!state?.playing,
+      disabled: !canControl || !state,
+      onToggle: () => send({ action: state.playing ? 'pause' : 'play' }),
+      onPrev: () => send({ action: 'prev' }),
+      onNext: () => send({ action: 'next' }),
+    }
+    const title = state?.title || translate('connect.waiting')
+    const cover = (size) =>
+      state?.songId &&
+      subsonic.getCoverArtUrl({ id: state.songId, album: true }, size)
+    const lyrics = (large) => (
+      <Lyrics
+        key={state?.songId}
+        songId={state?.songId}
+        position={position}
+        onSeek={canControl ? seek : undefined}
+        large={large}
+      />
+    )
+    return (
+      <>
+        <Bar
+          {...transport}
+          cover={cover(300)}
+          title={title}
+          artist={state?.artist}
+          where={where}
+          noQueue
+          position={position}
+          duration={state?.duration || 0}
+          onSeek={seek}
+          volume={state?.volume ?? 1}
+          onVolume={
+            remote ? (v) => send({ action: 'volume', volume: v }) : undefined
+          }
+          extra={
+            session &&
+            state?.playing &&
+            !playing && (
+              <Button variant="contained" color="primary" onClick={onListen}>
+                {translate('connect.listen')}
+              </Button>
+            )
+          }
+        />
+        {side && <SidePanel lyrics={lyrics(false)} />}
+        {fullscreen && (
+          <FullScreen
+            cover={cover(800)}
+            title={title}
+            artist={state?.artist}
+            lyrics={lyrics(true)}
+            progress={{
+              position,
+              duration: state?.duration || 0,
+              onSeek: seek,
+              disabled: transport.disabled,
+            }}
+            transport={transport}
+          />
+        )}
+      </>
+    )
+  }
 
   return (
     <div className={classes.bar} data-testid="connect-bar">
@@ -105,9 +183,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           noWrap
           component="div"
         >
-          {remote
-            ? translate('connect.playingOn', { device: remote.name })
-            : translate('connect.inSession', { user: session.host })}
+          {where}
         </Typography>
       </div>
       {session && state?.playing && !playing && (
