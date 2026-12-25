@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency: sync-upstream
 
@@ -73,7 +74,12 @@ jobs:
 
       - name: Push to master
         if: steps.verify.outputs.ok == 'true'
-        run: git push origin master
+        env:
+          GH_TOKEN: ${{ env.TOKEN }}
+        # Pushes made with the built-in token don't start other workflows, so start the build here.
+        run: |
+          git push origin master
+          gh workflow run container.yml --ref master
 
       - name: Open a PR when the merge needs attention
         if: steps.fetch.outputs.uptodate != 'true' && steps.verify.outputs.ok != 'true'
