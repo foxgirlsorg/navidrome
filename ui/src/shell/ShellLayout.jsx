@@ -97,7 +97,9 @@ const useStyles = makeStyles((theme) => ({
 }))
 
 const Frame = ({ children }) => {
-  const queue = useSelector((s) => (s.player?.queue || []).length > 0)
+  const queue = useSelector(
+    (s) => (s.player?.queue || []).length > 0 || !!s.connect?.barVisible,
+  )
   const classes = useStyles({ queue })
   const { pathname } = useLocation()
   const mobile = useMediaQuery((t) => t.breakpoints.down('sm'))

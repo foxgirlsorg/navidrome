@@ -27,6 +27,7 @@ import {
   syncQueue,
 } from '../actions'
 import PlayerToolbar from './PlayerToolbar'
+import ConnectAgent from '../connect/ConnectAgent'
 import { sendNotification } from '../utils'
 import subsonic from '../subsonic'
 import locale from './locale'
@@ -468,6 +469,7 @@ const PlayerInstance = () => {
 
   return (
     <ThemeProvider theme={createMuiTheme(theme)}>
+      {authenticated && <ConnectAgent audioInstance={audioInstance} />}
       <ReactJkMusicPlayer
         {...options}
         className={classes.player}

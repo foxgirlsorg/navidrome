@@ -982,5 +982,34 @@
       "vol_down": "Volume Down",
       "toggle_love": "Add this track to favourites"
     }
+  },
+  "connect": {
+    "title": "Connect",
+    "thisDevice": "This device",
+    "noOthers": "No other devices. Open Navidrome on another device, signed in to the same account.",
+    "playingOn": "Playing on %{device}",
+    "inSession": "In %{user}'s session",
+    "waiting": "Nothing is playing",
+    "together": "Listen together",
+    "startSession": "Start a session",
+    "join": "Join",
+    "code": "Session code",
+    "copy": "Copy",
+    "username": "Username",
+    "invite": "Invite",
+    "invited": "Invitation sent",
+    "invitedBy": "%{user} invited you",
+    "guestControl": "Guests can control playback",
+    "listening": "Listening: %{users}",
+    "end": "End session",
+    "leave": "Leave session",
+    "listen": "Listen",
+    "seek": "Seek",
+    "volume": "Volume",
+    "blocked": "The browser blocked playback. Press play on this device.",
+    "targetBlocked": "Open that device and press play to continue there.",
+    "unreachable": "That device is not reachable",
+    "unavailable": "This song is not available to you",
+    "sessionFailed": "That did not work. Check the session code."
   }
 }

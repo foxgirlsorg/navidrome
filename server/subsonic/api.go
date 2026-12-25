@@ -192,6 +192,13 @@ func (api *Router) routes() http.Handler {
 			hr(r, "getTranscodeStream", api.GetTranscodeStream)
 		})
 		r.Group(func(r chi.Router) {
+			// Device control and listening sessions; no player registration, these are not playback requests.
+			hr(r, "connectEvents", api.ConnectEvents)
+			h(r, "connectState", api.ConnectState)
+			h(r, "connectCommand", api.ConnectCommand)
+			h(r, "connectSession", api.ConnectSession)
+		})
+		r.Group(func(r chi.Router) {
 			r.Use(server.ThrottleBacklog(conf.Server().DevArtworkMaxRequests, conf.Server().DevArtworkThrottleBacklogLimit,
 				conf.Server().DevArtworkThrottleBacklogTimeout))
 			hr(r, "getCoverArt", api.GetCoverArt)

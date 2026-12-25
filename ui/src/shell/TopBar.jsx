@@ -8,6 +8,7 @@ import ChevronRightIcon from '@material-ui/icons/ChevronRight'
 import ActivityPanel from '../layout/ActivityPanel'
 import NowPlayingPanel from '../layout/NowPlayingPanel'
 import AccountMenu from './AccountMenu'
+import ConnectButton from '../connect/ConnectButton'
 
 const useStyles = makeStyles((theme) => ({
   bar: {
@@ -106,6 +107,7 @@ const TopBar = ({ mobile, heading, onMenu }) => {
       <div className={classes.tools}>
         <NowPlayingPanel />
         <ActivityPanel />
+        <ConnectButton />
         <AccountMenu />
       </div>
     </header>

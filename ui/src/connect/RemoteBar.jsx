@@ -1,0 +1,188 @@
+import React, { useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { useNotify, useTranslate } from 'react-admin'
+import { Button, IconButton, Slider, Typography } from '@material-ui/core'
+import { makeStyles } from '@material-ui/core/styles'
+import DevicesIcon from '@material-ui/icons/Devices'
+import PauseIcon from '@material-ui/icons/Pause'
+import PlayArrowIcon from '@material-ui/icons/PlayArrow'
+import SkipNextIcon from '@material-ui/icons/SkipNext'
+import SkipPreviousIcon from '@material-ui/icons/SkipPrevious'
+import subsonic from '../subsonic'
+import { formatDuration } from '../utils'
+import { sendCommand } from './client'
+import { positionNow } from './logic'
+import { connectUi } from './reducer'
+
+const useStyles = makeStyles((theme) => ({
+  '@global': {
+    // The local player steps aside for the remote one.
+    '.react-jinke-music-player-main .music-player-panel, .react-jinke-music-player-main .react-jinke-music-player-mobile, .react-jinke-music-player-main .react-jinke-music-player':
+      { display: 'none !important' },
+  },
+  bar: {
+    position: 'fixed',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 84,
+    zIndex: 1200,
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(2),
+    padding: theme.spacing(0, 2),
+    boxSizing: 'border-box',
+    background: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    borderTop: `1px solid ${theme.palette.divider}`,
+    [theme.breakpoints.down('sm')]: {
+      bottom: 56,
+      height: 72,
+      gap: theme.spacing(1),
+      padding: theme.spacing(0, 1),
+    },
+  },
+  cover: { width: 52, height: 52, borderRadius: 8, objectFit: 'cover' },
+  text: { flex: 1, minWidth: 0 },
+  where: { color: theme.palette.primary.main },
+  extra: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    width: 320,
+    [theme.breakpoints.down('sm')]: { display: 'none' },
+  },
+}))
+
+const RemoteBar = ({ remote, session, playing, onListen }) => {
+  const classes = useStyles()
+  const translate = useTranslate()
+  const notify = useNotify()
+  const dispatch = useDispatch()
+  const receivedAt = useSelector((s) => s.connect.receivedAt)
+  const state = remote ? remote.state : session.state
+  const age = remote ? remote.age : session.age
+  const [now, setNow] = useState(Date.now())
+  const [drag, setDrag] = useState(null)
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(timer)
+  }, [])
+
+  const target = remote ? remote.id : 'session'
+  const send = (command) =>
+    sendCommand(target, command).catch(() =>
+      notify('connect.unreachable', 'warning'),
+    )
+  const canControl = !!remote || session.guestControl
+  const position = drag ?? positionNow(state, age, receivedAt, now)
+
+  return (
+    <div className={classes.bar} data-testid="connect-bar">
+      {state?.coverArt && (
+        <img
+          className={classes.cover}
+          alt=""
+          src={subsonic.getCoverArtUrl({ id: state.songId, album: true }, 80)}
+        />
+      )}
+      <div className={classes.text}>
+        <Typography variant="body2" noWrap>
+          {state?.title || translate('connect.waiting')}
+        </Typography>
+        <Typography
+          variant="caption"
+          color="textSecondary"
+          noWrap
+          component="div"
+        >
+          {state?.artist}
+        </Typography>
+        <Typography
+          variant="caption"
+          className={classes.where}
+          noWrap
+          component="div"
+        >
+          {remote
+            ? translate('connect.playingOn', { device: remote.name })
+            : translate('connect.inSession', { user: session.host })}
+        </Typography>
+      </div>
+      {session && state?.playing && !playing && (
+        <Button variant="contained" color="primary" onClick={onListen}>
+          {translate('connect.listen')}
+        </Button>
+      )}
+      {canControl && state && (
+        <div>
+          <IconButton
+            aria-label={translate('player.previousTrackText')}
+            onClick={() => send({ action: 'prev' })}
+          >
+            <SkipPreviousIcon />
+          </IconButton>
+          <IconButton
+            aria-label={translate(
+              state.playing
+                ? 'player.clickToPauseText'
+                : 'player.clickToPlayText',
+            )}
+            onClick={() => send({ action: state.playing ? 'pause' : 'play' })}
+          >
+            {state.playing ? <PauseIcon /> : <PlayArrowIcon />}
+          </IconButton>
+          <IconButton
+            aria-label={translate('player.nextTrackText')}
+            onClick={() => send({ action: 'next' })}
+          >
+            <SkipNextIcon />
+          </IconButton>
+        </div>
+      )}
+      {state && (
+        <div className={classes.extra}>
+          <Typography variant="caption">{formatDuration(position)}</Typography>
+          <Slider
+            aria-label={translate('connect.seek')}
+            min={0}
+            max={state.duration || 1}
+            value={position}
+            disabled={!canControl}
+            onChange={(_, v) => setDrag(v)}
+            onChangeCommitted={(_, v) => {
+              send({ action: 'seek', position: v })
+              setDrag(null)
+            }}
+          />
+          <Typography variant="caption">
+            {formatDuration(state.duration)}
+          </Typography>
+          {remote && (
+            <Slider
+              key={remote.id}
+              aria-label={translate('connect.volume')}
+              min={0}
+              max={1}
+              step={0.01}
+              defaultValue={state.volume}
+              style={{ width: 80, flexShrink: 0 }}
+              onChangeCommitted={(_, v) =>
+                send({ action: 'volume', volume: v })
+              }
+            />
+          )}
+        </div>
+      )}
+      <IconButton
+        aria-label={translate('connect.title')}
+        onClick={() => dispatch(connectUi({ panelOpen: true }))}
+      >
+        <DevicesIcon />
+      </IconButton>
+    </div>
+  )
+}
+
+export default RemoteBar

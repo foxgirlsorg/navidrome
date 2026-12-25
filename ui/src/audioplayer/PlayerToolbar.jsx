@@ -8,6 +8,7 @@ import { RiSaveLine } from 'react-icons/ri'
 import { LoveButton, useToggleLove } from '../common'
 import { openSaveQueueDialog } from '../actions'
 import { keyMap } from '../hotkeys'
+import ConnectButton from '../connect/ConnectButton'
 import { makeStyles } from '@material-ui/core/styles'
 
 const useStyles = makeStyles((theme) => ({
@@ -99,6 +100,14 @@ const PlayerToolbar = ({ id, isRadio }) => {
     />
   )
 
+  const connectButton = (
+    <ConnectButton
+      size={isDesktop ? 'small' : undefined}
+      className={buttonClass}
+      iconClass={!isDesktop ? classes.mobileIcon : undefined}
+    />
+  )
+
   return (
     <>
       <GlobalHotKeys keyMap={keyMap} handlers={handlers} allowChanges />
@@ -106,11 +115,13 @@ const PlayerToolbar = ({ id, isRadio }) => {
         <li className={`${listItemClass} item`}>
           {saveQueueButton}
           {loveButton}
+          {connectButton}
         </li>
       ) : (
         <>
           <li className={`${listItemClass} item`}>{saveQueueButton}</li>
           <li className={`${listItemClass} item`}>{loveButton}</li>
+          <li className={`${listItemClass} item`}>{connectButton}</li>
         </>
       )}
     </>
