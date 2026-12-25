@@ -69,7 +69,7 @@ export const playSimilar = async (dispatch, notify, id, options = {}) => {
     // Remove seed from similar songs if it appears there
     const filteredIds = ids.filter((songId) => songId !== seedId)
     songData[seedId] = mapReplayGain(seedRecord)
-    dispatch(playTracks(songData, [seedId, ...filteredIds]))
+    dispatch(playTracks(songData, [seedId, ...filteredIds], seedId))
   } else {
     dispatch(playTracks(songData, ids))
   }

@@ -1,3 +1,4 @@
+import { useIsBlocked } from '../blocked/useBlocked'
 import React, { useRef } from 'react'
 import {
   GridList,
@@ -153,6 +154,7 @@ const Cover = withContentRect('bounds')(({
 
 const AlbumGridTile = ({ showArtist, record, basePath, ...props }) => {
   const classes = useStyles()
+  const isBlocked = useIsBlocked()
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'), {
     noSsr: true,
   })
@@ -164,7 +166,10 @@ const AlbumGridTile = ({ showArtist, record, basePath, ...props }) => {
     record.missing && classes.missingAlbum,
   )
   return (
-    <div className={computedClasses}>
+    <div
+      className={computedClasses}
+      style={isBlocked(record) ? { opacity: 0.4 } : undefined}
+    >
       <Link
         className={classes.link}
         to={linkToRecord(basePath, record.id, 'show')}

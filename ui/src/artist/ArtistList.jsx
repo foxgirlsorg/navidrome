@@ -1,3 +1,4 @@
+import { useIsBlocked } from '../blocked/useBlocked'
 import { useMemo } from 'react'
 import { useHistory } from 'react-router-dom'
 import {
@@ -108,13 +109,21 @@ const ArtistDatagridRow = (props) => {
     [record],
   )
   const classes = useStyles()
+  const isBlocked = useIsBlocked()
   const computedClasses = clsx(
     props.className,
     classes.row,
     record?.missing && classes.missingRow,
   )
   return (
-    <DatagridRow ref={dragArtistRef} {...props} className={computedClasses} />
+    <DatagridRow
+      ref={dragArtistRef}
+      {...props}
+      className={computedClasses}
+      style={
+        isBlocked({ artistId: record?.id }) ? { opacity: 0.4 } : props.style
+      }
+    />
   )
 }
 

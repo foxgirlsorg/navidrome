@@ -250,6 +250,11 @@ func (api *Router) GetRandomSongs(r *http.Request) (*responses.Subsonic, error) 
 	opts := filter.SongsByGenreAndYearRange(genre, fromYear, toYear)
 	opts = filter.ApplyLibraryFilter(opts, musicFolderIds)
 	opts.Max = size
+	blocked, err := api.blockedArtists(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	opts = withoutBlocked(opts, blocked)
 
 	var songs model.MediaFiles
 	if size > 0 {

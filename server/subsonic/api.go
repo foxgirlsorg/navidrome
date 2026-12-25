@@ -197,6 +197,8 @@ func (api *Router) routes() http.Handler {
 			h(r, "connectState", api.ConnectState)
 			h(r, "connectCommand", api.ConnectCommand)
 			h(r, "connectSession", api.ConnectSession)
+			h(r, "getBlockedArtists", api.GetBlockedArtists)
+			h(r, "setArtistBlocked", api.SetArtistBlocked)
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(server.ThrottleBacklog(conf.Server().DevArtworkMaxRequests, conf.Server().DevArtworkThrottleBacklogLimit,

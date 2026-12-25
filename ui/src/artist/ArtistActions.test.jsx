@@ -12,7 +12,10 @@ import {
 import { ThemeProvider, createTheme } from '@material-ui/core/styles'
 
 const mockDispatch = vi.fn()
-vi.mock('react-redux', () => ({ useDispatch: () => mockDispatch }))
+vi.mock('react-redux', () => ({
+  useDispatch: () => mockDispatch,
+  useSelector: () => false,
+}))
 
 vi.mock('../subsonic', () => ({
   default: { getSimilarSongs2: vi.fn(), getTopSongs: vi.fn() },

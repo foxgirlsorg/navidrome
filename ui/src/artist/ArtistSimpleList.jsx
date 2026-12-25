@@ -1,3 +1,4 @@
+import { useIsBlocked } from '../blocked/useBlocked'
 import React from 'react'
 import PropTypes from 'prop-types'
 import List from '@material-ui/core/List'
@@ -40,6 +41,7 @@ const ArtistSimpleList = ({
   ...rest
 }) => {
   const classes = useStyles({ classes: classesOverride })
+  const isBlocked = useIsBlocked()
   return (
     (loading || total > 0) && (
       <List className={className} {...sanitizeListRestProps(rest)}>
@@ -47,7 +49,13 @@ const ArtistSimpleList = ({
           (id) =>
             data[id] && (
               <span key={id} onClick={() => linkType(id)}>
-                <ListItem className={classes.listItem} button={true}>
+                <ListItem
+                  className={classes.listItem}
+                  button={true}
+                  style={
+                    isBlocked({ artistId: id }) ? { opacity: 0.4 } : undefined
+                  }
+                >
                   <ListItemAvatar>
                     <ArtworkAvatar record={data[id]} />
                   </ListItemAvatar>

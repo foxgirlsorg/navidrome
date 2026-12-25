@@ -28,6 +28,8 @@ import {
 } from '../actions'
 import PlayerToolbar from './PlayerToolbar'
 import ConnectAgent from '../connect/ConnectAgent'
+import { useLoadBlocked } from '../blocked/useBlocked'
+import { usePruneQueue } from '../blocked/usePruneQueue'
 import LocalPlayer from '../playerbar/LocalPlayer'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
 import { sendNotification } from '../utils'
@@ -64,6 +66,8 @@ const PlayerInstance = () => {
   const { authenticated } = useAuthState()
   const playerRef = useRef(null)
   const playerBar = usePlayerBar()
+  useLoadBlocked(authenticated)
+  usePruneQueue(playerRef)
   const remoteShown = useSelector((s) => !!s.connect?.barVisible)
 
   // Keep a ref to playerState so the mount effect can read the latest value

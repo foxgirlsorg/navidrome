@@ -139,6 +139,19 @@ const getSimilarSongs2 = (id, count = 100) => {
   return httpClient(url('getSimilarSongs2', id, { count }))
 }
 
+// This fork's list of artists never to play unasked.
+const blockedArtists = async (command, options) => {
+  const { json } = await httpClient(url(command, null, options))
+  const response = json['subsonic-response']
+  if (response.status !== 'ok') throw new Error(response.error?.message)
+  return response.blockedArtists?.id || []
+}
+
+const getBlockedArtists = () => blockedArtists('getBlockedArtists')
+
+const setArtistBlocked = (id, blocked) =>
+  blockedArtists('setArtistBlocked', { id, blocked })
+
 const getTopSongs = (artist, count = 50) => {
   return httpClient(url('getTopSongs', null, { artist, count }))
 }
@@ -185,6 +198,8 @@ export default {
   getAlbumInfo,
   getArtistInfo,
   getTopSongs,
+  getBlockedArtists,
+  setArtistBlocked,
   getSimilarSongs2,
   getTranscodeDecision,
 }

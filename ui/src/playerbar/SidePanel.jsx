@@ -7,6 +7,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import DragIndicatorIcon from '@material-ui/icons/DragIndicator'
 import EqualizerIcon from '@material-ui/icons/Equalizer'
 import { openSaveQueueDialog } from '../actions'
+import { useIsBlocked } from '../blocked/useBlocked'
 import { connectUi } from '../connect/reducer'
 import {
   CloseIcon,
@@ -101,6 +102,7 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
   const uuid = useSelector((s) => s.player.current?.uuid)
   const mode = useSelector((s) => s.player.mode)
   const dragged = useRef(null)
+  const isBlocked = useIsBlocked()
   const toggle = (label, on, action, Icon) => (
     <IconButton
       size="small"
@@ -149,6 +151,7 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
           <div
             key={item.uuid}
             className={classes.row}
+            style={isBlocked(item.song) ? { opacity: 0.4 } : undefined}
             draggable
             onDragStart={() => (dragged.current = i)}
             onDragOver={(e) => e.preventDefault()}

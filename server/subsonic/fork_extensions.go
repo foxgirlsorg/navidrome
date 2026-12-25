@@ -10,4 +10,6 @@ var forkExtensions = responses.OpenSubsonicExtensions{
 	{Name: "foxgirlsConnect", Versions: []int32{1}},
 	// Uploaded profile pictures: the native API's /api/avatar/{userId}.
 	{Name: "foxgirlsAvatar", Versions: []int32{1}},
+	// Artists never picked for the user: getBlockedArtists, setArtistBlocked.
+	{Name: "foxgirlsBlockedArtists", Versions: []int32{1}},
 }

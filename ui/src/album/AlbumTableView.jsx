@@ -1,3 +1,4 @@
+import { useIsBlocked } from '../blocked/useBlocked'
 import React, { useMemo } from 'react'
 import {
   Datagrid,
@@ -60,6 +61,7 @@ const useStyles = makeStyles({
 const AlbumDatagridRow = (props) => {
   const { record, className } = props
   const classes = useStyles()
+  const isBlocked = useIsBlocked()
   const [, dragAlbumRef] = useDrag(
     () => ({
       type: DraggableTypes.ALBUM,
@@ -74,7 +76,12 @@ const AlbumDatagridRow = (props) => {
     record.missing && classes.missingRow,
   )
   return (
-    <DatagridRow ref={dragAlbumRef} {...props} className={computedClasses} />
+    <DatagridRow
+      ref={dragAlbumRef}
+      {...props}
+      className={computedClasses}
+      style={isBlocked(record) ? { opacity: 0.4 } : props.style}
+    />
   )
 }
 

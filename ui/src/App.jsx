@@ -44,6 +44,7 @@ import {
   transcodingReducer,
 } from './reducers'
 import { connectReducer } from './connect/reducer'
+import { blockedReducer } from './blocked/reducer'
 import createAdminStore from './store/createAdminStore'
 import { i18nProvider, retrieveTranslation } from './i18n'
 import config, { shareInfo } from './config'
@@ -76,6 +77,7 @@ const adminStore = createAdminStore({
     library: libraryReducer,
     player: playerReducer,
     connect: connectReducer,
+    blocked: blockedReducer,
     albumView: albumViewReducer,
     theme: themeReducer,
     addToPlaylistDialog: addToPlaylistDialogReducer,

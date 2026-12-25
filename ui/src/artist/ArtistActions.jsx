@@ -17,6 +17,7 @@ import ShareIcon from '@material-ui/icons/Share'
 import CloudDownloadOutlinedIcon from '@material-ui/icons/CloudDownloadOutlined'
 import { IoIosRadio } from 'react-icons/io'
 import { playShuffle, playTopSongs } from './actions.js'
+import BlockArtistButton from '../blocked/BlockArtistButton'
 import { playSimilar } from '../common/playbackActions.js'
 import {
   openShareMenu,
@@ -176,6 +177,11 @@ const ArtistActions = ({ className, record, ...rest }) => {
           icon={<CloudDownloadOutlinedIcon />}
         />
       )}
+      <BlockArtistButton
+        record={record}
+        className={classes.button}
+        size={isMobile ? 'small' : 'medium'}
+      />
       <RefreshMetadataButton
         resource="artist"
         record={record}

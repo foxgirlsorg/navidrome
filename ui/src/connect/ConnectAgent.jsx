@@ -70,7 +70,7 @@ const ConnectAgent = ({ audioInstance }) => {
         const { data } = await dataProvider.getMany('song', { ids: queue })
         const songs = Object.fromEntries(data.map((s) => [s.id, s]))
         if (!songs[id]) throw new Error('unavailable')
-        dispatch(playTracks(songs, queue, id))
+        dispatch({ ...playTracks(songs, queue, id), keepAll: true })
       } catch (e) {
         pending.current = null
         notify('connect.unavailable', 'warning')

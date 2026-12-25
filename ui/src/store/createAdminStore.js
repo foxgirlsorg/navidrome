@@ -11,6 +11,7 @@ import { adminReducer, adminSaga, USER_LOGOUT } from 'react-admin'
 import throttle from 'lodash.throttle'
 import { loadState, saveState } from './persistState'
 import config from '../config'
+import { blockedMiddleware } from '../blocked/logic'
 
 const createAdminStore = ({
   authProvider,
@@ -63,7 +64,11 @@ const createAdminStore = ({
     resettableAppReducer,
     persistedState,
     composeEnhancers(
-      applyMiddleware(sagaMiddleware, routerMiddleware(history)),
+      applyMiddleware(
+        blockedMiddleware,
+        sagaMiddleware,
+        routerMiddleware(history),
+      ),
     ),
   )
 

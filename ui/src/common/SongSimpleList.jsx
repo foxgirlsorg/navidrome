@@ -1,3 +1,4 @@
+import { useIsBlocked } from '../blocked/useBlocked'
 import React from 'react'
 import PropTypes from 'prop-types'
 import List from '@material-ui/core/List'
@@ -64,6 +65,7 @@ export const SongSimpleList = ({
   ...rest
 }) => {
   const dispatch = useDispatch()
+  const isBlocked = useIsBlocked()
   const classes = useStyles({ classes: classesOverride })
   return (
     (loading || total > 0) && (
@@ -72,7 +74,11 @@ export const SongSimpleList = ({
           (id) =>
             data[id] && (
               <span key={id} onClick={() => dispatch(setTrack(data[id]))}>
-                <ListItem className={classes.listItem} button={true}>
+                <ListItem
+                  className={classes.listItem}
+                  button={true}
+                  style={isBlocked(data[id]) ? { opacity: 0.4 } : undefined}
+                >
                   <ListItemText
                     primary={
                       <div className={classes.title}>{data[id].title}</div>

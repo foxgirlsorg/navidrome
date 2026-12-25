@@ -139,7 +139,9 @@
       "actions": {
         "topSongs": "Top Songs",
         "shuffle": "Shuffle",
-        "radio": "Radio"
+        "radio": "Radio",
+        "block": "Don't play this artist",
+        "unblock": "Allow this artist"
       }
     },
     "user": {

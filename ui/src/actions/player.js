@@ -75,6 +75,7 @@ export const playTracks = (data, ids, selectedId) => {
   return {
     type: PLAYER_PLAY_TRACKS,
     id: selectedId || Object.keys(songs)[0],
+    picked: selectedId,
     data: songs,
   }
 }

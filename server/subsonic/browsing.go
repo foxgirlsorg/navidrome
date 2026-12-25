@@ -367,6 +367,11 @@ func (api *Router) GetSimilarSongs(r *http.Request) (*responses.Subsonic, error)
 	if err != nil {
 		return nil, err
 	}
+	blocked, err := api.blockedArtists(ctx)
+	if err != nil {
+		return nil, err
+	}
+	songs = dropBlocked(songs, blocked)
 
 	response := newResponse()
 	response.SimilarSongs = &responses.SimilarSongs{

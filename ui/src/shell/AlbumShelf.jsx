@@ -3,6 +3,7 @@ import PropTypes from 'prop-types'
 import { Link } from 'react-router-dom'
 import { useTranslate } from 'react-admin'
 import { makeStyles } from '@material-ui/core/styles'
+import { useIsBlocked } from '../blocked/useBlocked'
 import { Artwork } from '../common/Artwork'
 import { PlayButton } from '../common/PlayButton'
 import { averageColor } from './useCoverTint'
@@ -135,8 +136,12 @@ export const AlbumCard = ({ album, featured }) => {
   const [color, setColor] = useState(null)
   const to = `/album/${album.id}/show`
   const artist = album.albumArtist || album.artist
+  const isBlocked = useIsBlocked()
   return (
-    <div className={`${classes.card} ${featured ? classes.featured : ''}`}>
+    <div
+      className={`${classes.card} ${featured ? classes.featured : ''}`}
+      style={isBlocked(album) ? { opacity: 0.4 } : undefined}
+    >
       <div
         className={classes.coverWrap}
         onLoadCapture={
