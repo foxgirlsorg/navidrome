@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useDataProvider, useGetIdentity, useTranslate } from 'react-admin'
+import { useDataProvider, useTranslate } from 'react-admin'
 import { makeStyles } from '@material-ui/core/styles'
 import AlbumShelf from './AlbumShelf'
 
@@ -38,13 +38,15 @@ const shelfConfigs = [
 
 const useStyles = makeStyles((theme) => ({
   root: {
-    paddingTop: theme.spacing(3),
+    paddingTop: 0,
     paddingBottom: theme.spacing(3),
   },
-  greeting: {
-    margin: `0 ${theme.spacing(3)}px ${theme.spacing(3)}px`,
+  heading: {
+    margin: `0 20px 20px`,
     fontSize: 28,
-    fontWeight: 700,
+    lineHeight: '34px',
+    fontWeight: 600,
+    letterSpacing: '-0.02em',
     color: theme.palette.text.primary,
   },
   empty: {
@@ -54,23 +56,10 @@ const useStyles = makeStyles((theme) => ({
   },
 }))
 
-const getGreetingKey = (hour) => {
-  if (hour < 12) return 'morning'
-  if (hour < 18) return 'afternoon'
-  return 'evening'
-}
-
-const greetingFallbacks = {
-  morning: 'Good morning',
-  afternoon: 'Good afternoon',
-  evening: 'Good evening',
-}
-
 const Home = () => {
   const classes = useStyles()
   const translate = useTranslate()
   const dataProvider = useDataProvider()
-  const { identity } = useGetIdentity()
   // null while loading; otherwise one album array per shelf, in shelfConfigs order.
   const [results, setResults] = useState(null)
 
@@ -96,26 +85,23 @@ const Home = () => {
     }
   }, [dataProvider])
 
-  const hour = new Date().getHours()
-  const greetingKey = getGreetingKey(hour)
-  const greeting = translate(`shell.home.greeting.${greetingKey}`, {
-    _: greetingFallbacks[greetingKey],
-  })
-  const name = identity?.fullName
-  const heading = name ? `${greeting}, ${name}` : greeting
-
   const allEmpty =
     results !== null && results.every((albums) => albums.length === 0)
 
+  const featured = results?.findIndex((albums) => albums.length > 0)
+
   return (
     <div className={classes.root}>
-      <h1 className={classes.greeting}>{heading}</h1>
+      <h1 className={classes.heading}>
+        {translate('shell.home', { _: 'Home' })}
+      </h1>
       {shelfConfigs.map((shelf, index) => (
         <AlbumShelf
           key={shelf.key}
           title={translate(shelf.title, { _: shelf.fallback })}
           to={`/album/${shelf.key}`}
           albums={results === null ? undefined : results[index]}
+          featured={index === featured}
         />
       ))}
       {allEmpty && (

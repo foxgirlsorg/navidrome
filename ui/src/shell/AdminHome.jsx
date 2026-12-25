@@ -2,7 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslate } from 'react-admin'
 import { Typography } from '@material-ui/core'
-import { lighten, makeStyles } from '@material-ui/core/styles'
+import { makeStyles } from '@material-ui/core/styles'
 import { adminItems } from './adminItems'
 
 const descriptions = {
@@ -12,51 +12,56 @@ const descriptions = {
   auth: 'Let people sign in with Google, GitHub, OIDC and map groups to admin.',
   branding:
     'Site name, logo, cover placeholders, accent colour and default layout.',
+  'share-page': 'Choose what people see when you share music with them.',
   settings: 'Every option normally set with environment variables.',
 }
 
-const useStyles = makeStyles((theme) => {
-  const base = theme.palette.background.paper
-  return {
-    root: {
-      padding: theme.spacing(2),
+const useStyles = makeStyles((theme) => ({
+  root: {
+    padding: '0 20px 20px',
+  },
+  title: {
+    margin: '0 0 20px',
+    fontSize: 28,
+    lineHeight: '34px',
+    fontWeight: 600,
+    letterSpacing: '-0.02em',
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+    gap: 14,
+  },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 4,
+    padding: 16,
+    borderRadius: 8,
+    backgroundColor: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    textDecoration: 'none',
+    transition: 'background-color 120ms',
+    '&:hover': {
+      backgroundColor: theme.palette.action.selected,
     },
-    title: {
-      marginBottom: theme.spacing(2),
-      fontWeight: 700,
-    },
-    grid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-      gap: 16,
-    },
-    card: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1),
-      padding: theme.spacing(2),
-      borderRadius: 8,
-      backgroundColor: base,
-      color: theme.palette.text.primary,
-      textDecoration: 'none',
-      '&:hover': {
-        backgroundColor: lighten(base, 0.04),
-      },
-    },
-    icon: {
-      fontSize: 32,
-      color: theme.palette.primary.main,
-    },
-    name: {
-      fontSize: 16,
-      fontWeight: 700,
-    },
-    description: {
-      fontSize: 14,
-      color: theme.palette.text.secondary,
-    },
-  }
-})
+  },
+  icon: {
+    fontSize: 20,
+    marginBottom: 8,
+    color: theme.palette.text.primary,
+  },
+  name: {
+    fontSize: 14,
+    lineHeight: '20px',
+    fontWeight: 600,
+  },
+  description: {
+    fontSize: 13,
+    lineHeight: '18px',
+    color: theme.palette.text.secondary,
+  },
+}))
 
 const AdminHome = () => {
   const classes = useStyles()

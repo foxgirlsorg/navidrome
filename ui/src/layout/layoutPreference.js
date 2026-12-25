@@ -50,6 +50,13 @@ export const getAccentColor = () => {
   return config.accentColor
 }
 
+// The new layout has its own default; an accent chosen by the user or admin still wins.
+export const getShellAccent = () => {
+  const accent = getAccentColor()
+  const chosen = localStorage.getItem(ACCENT_KEY) === accent
+  return !chosen && accent?.toLowerCase() === '#1ed760' ? '#de6161' : accent
+}
+
 export const setAccentColor = (value) => {
   if (value === '') {
     localStorage.removeItem(ACCENT_KEY)

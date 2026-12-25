@@ -1,11 +1,13 @@
-import PeopleIcon from '@material-ui/icons/People'
-import LibraryMusicIcon from '@material-ui/icons/LibraryMusic'
-import VpnKeyIcon from '@material-ui/icons/VpnKey'
-import PaletteIcon from '@material-ui/icons/Palette'
-import SettingsIcon from '@material-ui/icons/Settings'
-import DashboardIcon from '@material-ui/icons/Dashboard'
-import CloudQueueIcon from '@material-ui/icons/CloudQueue'
-import ShareIcon from '@material-ui/icons/Share'
+import {
+  CloudIcon,
+  DashboardIcon,
+  KeyIcon,
+  LibraryIcon,
+  PaletteIcon,
+  SettingsIcon,
+  ShareIcon,
+  UsersIcon,
+} from './icons'
 
 const matchExact = (path) => (pathname) => pathname === path
 
@@ -24,28 +26,28 @@ export const adminItems = [
     key: 'users',
     to: '/user',
     label: 'Users',
-    icon: PeopleIcon,
+    icon: UsersIcon,
     match: matchSection('/user'),
   },
   {
     key: 'libraries',
     to: '/library',
     label: 'Libraries',
-    icon: LibraryMusicIcon,
+    icon: LibraryIcon,
     match: matchSection('/library'),
   },
   {
     key: 'storage',
     to: '/admin/storage',
     label: 'Storage',
-    icon: CloudQueueIcon,
+    icon: CloudIcon,
     match: matchSection('/admin/storage'),
   },
   {
     key: 'auth',
     to: '/admin/auth',
     label: 'Auth providers',
-    icon: VpnKeyIcon,
+    icon: KeyIcon,
     match: matchSection('/admin/auth'),
   },
   {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslate } from 'react-admin'
 import { Button, InputLabel } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
-import { getAccentColor, setAccentColor } from '../layout/layoutPreference'
+import { getShellAccent, setAccentColor } from '../layout/layoutPreference'
 
 const useStyles = makeStyles((theme) => ({
   root: {
@@ -25,7 +25,7 @@ export const SelectAccent = () => {
   const translate = useTranslate()
   const classes = useStyles()
   const hasPersonalAccent = !!localStorage.getItem('accent')
-  const [color, setColor] = useState(getAccentColor)
+  const [color, setColor] = useState(getShellAccent)
   const inputRef = useRef(null)
 
   // The native 'change' event fires when the picker closes; 'input' fires on every drag step.

@@ -1,61 +1,54 @@
-import { spotifyTokens as t } from '../themes/spotifyLayout'
+import { shellTokens as t } from '../themes/spotifyLayout'
+import hanken from '../shell/fonts/HankenGrotesk-latin.woff2'
 
-// Global rules for the Spotify-style layout: transitions, covers, player bar.
+// Global rules for the new layout: transitions, covers, player bar.
 // Motion is limited to transform and opacity and is switched off for reduced-motion users.
 const spotifyStyles = (accent) => ({
   '@global': {
+    '@font-face': {
+      fontFamily: 'Hanken Grotesk',
+      fontWeight: '400 700',
+      fontDisplay: 'swap',
+      src: `url(${hanken}) format('woff2')`,
+    },
     body: { backgroundColor: t.ground },
-    '*': { scrollbarWidth: 'thin', scrollbarColor: `${t.hover} transparent` },
+    '*': { scrollbarWidth: 'thin', scrollbarColor: `${t.raised} transparent` },
     '::-webkit-scrollbar': { width: 10, height: 10 },
     '::-webkit-scrollbar-thumb': {
-      backgroundColor: t.hover,
+      backgroundColor: t.raised,
       borderRadius: 8,
     },
     ':focus-visible': { outline: `2px solid ${accent}`, outlineOffset: 2 },
 
-    // Album/artist grid tiles lift on hover; the play control rises into view.
-    '.MuiGridListTile-root': { padding: '8px !important' },
-    '.MuiGridListTile-tile': {
-      borderRadius: 10,
-      padding: '12px 12px 16px',
-      backgroundColor: t.raised,
-      overflow: 'visible',
-      transition:
-        'transform 220ms cubic-bezier(.2,.7,.2,1), background-color 180ms',
-      '&:hover': { transform: 'translateY(-4px)', backgroundColor: t.hover },
-    },
+    // Album/artist grid: bare covers, the play control appears on hover.
+    '.MuiGridListTile-root': { padding: '7px !important' },
+    '.MuiGridListTile-tile': { overflow: 'visible' },
     '.MuiGridListTile-tile img, .MuiGridListTile-tile [class*="cover"]': {
-      borderRadius: 6,
+      borderRadius: 4,
     },
     '.MuiGridListTileBar-root': {
       background: 'none !important',
-      backgroundColor: 'transparent !important',
       position: 'absolute',
       inset: 0,
       height: 'auto !important',
     },
     '.MuiGridListTileBar-titleWrap': {
       position: 'absolute',
-      right: 10,
-      bottom: 10,
+      right: 8,
+      bottom: 8,
       margin: 0,
       flexGrow: 0,
-      transform: 'translateY(10px)',
-      transition: 'transform 220ms cubic-bezier(.2,.7,.2,1)',
     },
-    '.MuiGridListTile-tile:hover .MuiGridListTileBar-titleWrap, .MuiGridListTile-tile:focus-within .MuiGridListTileBar-titleWrap':
-      { transform: 'none' },
     '.MuiGridListTileBar-title': { display: 'none' },
     '.MuiGridListTileBar-subtitle': { overflow: 'visible', lineHeight: 0 },
     '.MuiGridListTileBar-titleWrap button[aria-label="play"]': {
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       backgroundColor: accent,
-      color: '#000',
-      transition: 'transform 160ms cubic-bezier(.2,.7,.2,1), filter 160ms',
-      '&:hover': { backgroundColor: accent, transform: 'scale(1.07)' },
-      '&:active': { transform: 'scale(0.97)' },
-      '& svg': { fontSize: 26 },
+      color: t.ink,
+      '&:hover': { backgroundColor: accent },
+      '&:active': { transform: 'scale(0.84)' },
+      '& svg': { fontSize: 24 },
     },
     '.MuiGridListTileBar-actionIcon': {
       position: 'absolute',
@@ -63,7 +56,19 @@ const spotifyStyles = (accent) => ({
       right: 8,
       margin: 0,
       borderRadius: 999,
-      backgroundColor: 'rgba(10,10,11,0.62)',
+      backgroundColor: 'rgba(14,13,12,0.62)',
+    },
+
+    // Table headers sit on the page, with no band of their own.
+    'main .MuiTableHead-root .MuiTableCell-head': {
+      backgroundColor: 'transparent !important',
+      border: 'none !important',
+      borderRadius: 0,
+    },
+
+    'main .MuiTableCell-body.column-title': {
+      color: t.text,
+      fontWeight: 500,
     },
 
     // Table links stay in the text colour; the accent is kept for actions and progress.
@@ -90,22 +95,33 @@ const spotifyStyles = (accent) => ({
     },
     'main .MuiToolbar-root > div': { flexWrap: 'wrap', gap: 4 },
 
-    // The first action of an album/playlist page becomes the big round play button.
-    'main .MuiToolbar-root > div > div:first-child > .MuiButton-root:first-child':
+    // Album/playlist pages: the first two actions are the Play and Shuffle pills.
+    'main[data-detail] .MuiToolbar-root > div > div:first-child > .MuiButton-root:nth-child(-n+2), main[data-detail] .MuiToolbar-root > .MuiButton-root:nth-child(-n+2)':
       {
-        width: 56,
-        height: 56,
-        minWidth: 56,
-        marginRight: 16,
-        borderRadius: '50%',
+        height: 36,
+        minWidth: 116,
+        padding: '7px 20px',
+        marginRight: 8,
+        borderRadius: 18,
+        backgroundColor: t.raised,
+        color: t.text,
+        fontSize: 14,
+        fontWeight: 500,
+        textTransform: 'none',
+        '&:hover': { backgroundColor: t.input, color: t.text },
+        '&:active': { transform: 'scale(0.97)' },
+        '& svg': { fontSize: 18 },
+        '& .MuiButton-startIcon': { marginRight: 8 },
+      },
+    'main[data-detail] .MuiToolbar-root > div > div:first-child > .MuiButton-root:first-child, main[data-detail] .MuiToolbar-root > .MuiButton-root:first-child':
+      {
         backgroundColor: accent,
-        color: '#000',
-        fontSize: 0,
-        transition: 'transform 160ms cubic-bezier(.2,.7,.2,1)',
-        '&:hover': { backgroundColor: accent, transform: 'scale(1.06)' },
-        '&:active': { transform: 'scale(0.96)' },
-        '& svg': { fontSize: 32, margin: 0 },
-        '& .MuiButton-startIcon': { margin: 0 },
+        color: t.ink,
+        '&:hover': {
+          backgroundColor: accent,
+          color: t.ink,
+          filter: 'brightness(1.08)',
+        },
       },
 
     // The player bar slides in from below.
@@ -118,9 +134,20 @@ const spotifyStyles = (accent) => ({
         animation: 'ndSlideUp 320ms cubic-bezier(.2,.7,.2,1)',
       },
       '& .music-player-panel': {
-        backgroundColor: `${t.raised} !important`,
+        backgroundColor: `${t.card} !important`,
         boxShadow: 'none !important',
-        borderTop: `1px solid ${t.hover}`,
+        overflow: 'hidden',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          inset: -60,
+          backgroundImage: 'var(--now-cover)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          filter: 'blur(48px)',
+          opacity: 0.225,
+          pointerEvents: 'none',
+        },
       },
       '& .rc-slider-track, & .rc-slider-handle': {
         backgroundColor: `${accent} !important`,
@@ -131,8 +158,8 @@ const spotifyStyles = (accent) => ({
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        height: 80,
-        padding: '0 12px',
+        height: 84,
+        padding: '0 16px',
         gap: 12,
       },
       '& .music-player-panel .img-content': {
@@ -183,7 +210,7 @@ const spotifyStyles = (accent) => ({
       '& .music-player-panel .player-content > span.group:first-child': {
         position: 'absolute',
         left: '50%',
-        top: 12,
+        top: 8,
         transform: 'translateX(-50%)',
         display: 'flex',
         alignItems: 'center',
@@ -193,9 +220,21 @@ const spotifyStyles = (accent) => ({
           width: '18px !important',
           height: '18px !important',
         },
+        '& .play-btn': {
+          width: 38,
+          height: 38,
+          borderRadius: '50%',
+          backgroundColor: t.text,
+          color: t.ink,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 0,
+        },
         '& .play-btn svg': {
-          width: '30px !important',
-          height: '30px !important',
+          width: '24px !important',
+          height: '24px !important',
+          color: `${t.ink} !important`,
         },
       },
       '& .music-player-panel .audio-main': {
@@ -216,29 +255,53 @@ const spotifyStyles = (accent) => ({
         width: 'auto !important',
         minWidth: 32,
       },
-      '& .music-player-panel .audio-main .rc-slider-track': {
-        backgroundColor: '#fff !important',
-      },
       '& .music-player-panel .audio-main .rc-slider-handle': {
         opacity: 0,
         transition: 'opacity 120ms',
       },
       '& .music-player-panel .audio-main:hover': {
-        '& .rc-slider-track': { backgroundColor: `${accent} !important` },
         '& .rc-slider-handle': {
           opacity: 1,
-          backgroundColor: '#fff !important',
-          borderColor: '#fff !important',
+          backgroundColor: `${t.text} !important`,
+          borderColor: `${t.text} !important`,
         },
       },
       '& .music-player-panel .sound-operation': { width: '64px !important' },
       '@media (max-width:1100px)': {
         '& .music-player-panel .lyric-btn': { display: 'none' },
       },
-      '& .rc-slider-rail': { backgroundColor: `${t.hover} !important` },
+      '& .rc-slider-rail': { backgroundColor: `${t.input} !important` },
       '& svg:hover, & svg:active': { color: `${accent} !important` },
-      '& .audio-item.playing svg, & .audio-item.playing .player-singer': {
-        color: `${accent} !important`,
+      '& .audio-item.playing svg, & .audio-item.playing .player-name, & .audio-item.playing .player-singer':
+        {
+          color: `${accent} !important`,
+        },
+    },
+    // Full-screen player on phones: a solid ground and a square cover.
+    '.react-jinke-music-player-mobile': {
+      backgroundColor: `${t.ground} !important`,
+    },
+    '.react-jinke-music-player-mobile-cover': {
+      border: 'none !important',
+      borderRadius: '4px !important',
+      boxShadow: 'none !important',
+      '& img.cover': { animation: 'none !important' },
+    },
+
+    // The queue docks to the right, above the player bar.
+    '@media (min-width: 960px)': {
+      '.react-jinke-music-player-main .audio-lists-panel': {
+        top: 0,
+        right: 0,
+        bottom: 84,
+        width: 340,
+        height: 'auto',
+        borderRadius: 0,
+        backgroundColor: `${t.card} !important`,
+        boxShadow: 'none',
+      },
+      '.react-jinke-music-player-main .audio-lists-panel-content': {
+        height: 'calc(100% - 50px)',
       },
     },
     '@media (prefers-reduced-motion: reduce)': {

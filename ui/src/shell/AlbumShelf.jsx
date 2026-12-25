@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useState } from 'react'
 import PropTypes from 'prop-types'
 import { Link } from 'react-router-dom'
 import { useTranslate } from 'react-admin'
 import { makeStyles } from '@material-ui/core/styles'
 import { Artwork } from '../common/Artwork'
 import { PlayButton } from '../common/PlayButton'
+import { averageColor } from './useCoverTint'
 
 const easing = 'cubic-bezier(.2,.7,.2,1)'
 
@@ -12,27 +13,51 @@ const useCardStyles = makeStyles((theme) => ({
   card: {
     position: 'relative',
     flex: '0 0 auto',
-    width: 160,
-    padding: 8,
-    borderRadius: 8,
+    width: 168,
     scrollSnapAlign: 'start',
-    boxSizing: 'border-box',
     [theme.breakpoints.down('xs')]: {
       width: 140,
     },
     '@media (hover: hover)': {
-      '&:hover': {
-        backgroundColor: theme.palette.action.hover,
-      },
       '&:hover $playButton, &:focus-within $playButton': {
         opacity: 1,
       },
     },
-    '@media (hover: hover) and (prefers-reduced-motion: no-preference)': {
-      '&:hover $cover': {
-        transform: 'translateY(-4px)',
-      },
-    },
+  },
+  featured: {
+    width: 232,
+    [theme.breakpoints.down('xs')]: { width: 180 },
+    '& $name': { fontSize: 18, lineHeight: '24px', fontWeight: 600 },
+    '& $artist': { fontSize: 14 },
+  },
+  spine: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: '17%',
+    boxSizing: 'border-box',
+    padding: '10px 0',
+    borderRadius: '4px 0 0 4px',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    fontSize: 10,
+    fontWeight: 600,
+    pointerEvents: 'none',
+  },
+  spineName: {
+    flex: 1,
+    minHeight: 0,
+    writingMode: 'vertical-rl',
+    fontSize: 14,
+    lineHeight: '18px',
+    textAlign: 'center',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   coverWrap: {
     position: 'relative',
@@ -40,24 +65,20 @@ const useCardStyles = makeStyles((theme) => ({
   },
   coverLink: {
     display: 'block',
-    borderRadius: 8,
+    borderRadius: 4,
   },
   cover: {
     width: '100%',
     aspectRatio: '1',
-    borderRadius: 8,
-    transition: `transform 200ms ${easing}`,
-    '@media (prefers-reduced-motion: reduce)': {
-      transition: 'none',
-    },
+    borderRadius: 4,
   },
   playButton: {
     display: 'none',
     position: 'absolute',
     right: 8,
     bottom: 8,
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     padding: 0,
     borderRadius: '50%',
     color: theme.palette.primary.contrastText,
@@ -67,7 +88,8 @@ const useCardStyles = makeStyles((theme) => ({
     transform: 'translateY(8px)',
     transition: `opacity 200ms ${easing}, transform 200ms ${easing}`,
     '&:hover': {
-      backgroundColor: theme.palette.primary.dark,
+      backgroundColor: theme.palette.primary.main,
+      filter: 'brightness(1.08)',
     },
     '@media (hover: hover)': {
       display: 'inline-flex',
@@ -85,8 +107,8 @@ const useCardStyles = makeStyles((theme) => ({
   name: {
     marginTop: 8,
     fontSize: 14,
-    fontWeight: 700,
-    lineHeight: 1.4,
+    fontWeight: 500,
+    lineHeight: '20px',
     color: theme.palette.text.primary,
     overflow: 'hidden',
     whiteSpace: 'nowrap',
@@ -108,13 +130,19 @@ const useCardStyles = makeStyles((theme) => ({
   },
 }))
 
-export const AlbumCard = ({ album }) => {
+export const AlbumCard = ({ album, featured }) => {
   const classes = useCardStyles()
+  const [color, setColor] = useState(null)
   const to = `/album/${album.id}/show`
   const artist = album.albumArtist || album.artist
   return (
-    <div className={classes.card}>
-      <div className={classes.coverWrap}>
+    <div className={`${classes.card} ${featured ? classes.featured : ''}`}>
+      <div
+        className={classes.coverWrap}
+        onLoadCapture={
+          featured ? (e) => setColor(averageColor(e.target)) : undefined
+        }
+      >
         <Link
           to={to}
           tabIndex={-1}
@@ -128,6 +156,24 @@ export const AlbumCard = ({ album }) => {
             title={album.name}
           />
         </Link>
+        {color && (
+          <div
+            className={classes.spine}
+            aria-hidden="true"
+            style={{
+              backgroundColor: `rgb(${color.join(',')})`,
+              // Dark text on light bands, light text on dark ones
+              color:
+                color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114 > 110
+                  ? '#141210'
+                  : '#ffffff',
+            }}
+          >
+            <span>{album.maxYear || ''}</span>
+            <span className={classes.spineName}>{album.name}</span>
+            <span />
+          </div>
+        )}
         <PlayButton record={album} className={classes.playButton} />
       </div>
       <Link to={to} className={classes.textLink}>
@@ -144,23 +190,26 @@ export const AlbumCard = ({ album }) => {
 
 AlbumCard.propTypes = {
   album: PropTypes.object.isRequired,
+  featured: PropTypes.bool,
 }
 
 const useShelfStyles = makeStyles((theme) => ({
   root: {
-    marginBottom: theme.spacing(4),
+    marginBottom: theme.spacing(3),
   },
   header: {
     display: 'flex',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    padding: `0 ${theme.spacing(3)}px`,
+    padding: '0 20px',
     marginBottom: theme.spacing(1),
   },
   title: {
     margin: 0,
-    fontSize: 22,
-    fontWeight: 700,
+    fontSize: 18,
+    lineHeight: '24px',
+    fontWeight: 600,
+    letterSpacing: '-0.01em',
     color: theme.palette.text.primary,
   },
   showAll: {
@@ -175,12 +224,12 @@ const useShelfStyles = makeStyles((theme) => ({
   },
   scroller: {
     display: 'flex',
-    gap: 16,
+    gap: 14,
     overflowX: 'auto',
     overflowY: 'hidden',
     scrollSnapType: 'x proximity',
-    padding: `4px ${theme.spacing(2)}px`,
-    scrollPaddingLeft: `${theme.spacing(2)}px`,
+    padding: '0 20px',
+    scrollPaddingLeft: '20px',
     scrollbarWidth: 'none',
     msOverflowStyle: 'none',
     '&::-webkit-scrollbar': {
@@ -189,9 +238,7 @@ const useShelfStyles = makeStyles((theme) => ({
   },
   skeleton: {
     flex: '0 0 auto',
-    width: 160,
-    padding: 8,
-    boxSizing: 'border-box',
+    width: 168,
     [theme.breakpoints.down('xs')]: {
       width: 140,
     },
@@ -199,7 +246,7 @@ const useShelfStyles = makeStyles((theme) => ({
   skeletonBox: {
     width: '100%',
     aspectRatio: '1',
-    borderRadius: 8,
+    borderRadius: 4,
     backgroundColor: theme.palette.action.hover,
     animation: '$shelfFade 1.2s ease-in-out infinite',
     '@media (prefers-reduced-motion: reduce)': {
@@ -217,7 +264,7 @@ const skeletonCount = 6
 
 // albums === undefined means "still loading": a skeleton row is shown.
 // An empty array hides the whole shelf.
-const AlbumShelf = ({ title, to, albums }) => {
+const AlbumShelf = ({ title, to, albums, featured }) => {
   const classes = useShelfStyles()
   const translate = useTranslate()
 
@@ -242,7 +289,9 @@ const AlbumShelf = ({ title, to, albums }) => {
                 <div className={classes.skeletonBox} />
               </div>
             ))
-          : albums.map((album) => <AlbumCard key={album.id} album={album} />)}
+          : albums.map((album) => (
+              <AlbumCard key={album.id} album={album} featured={featured} />
+            ))}
       </div>
     </section>
   )
@@ -252,6 +301,7 @@ AlbumShelf.propTypes = {
   title: PropTypes.string.isRequired,
   to: PropTypes.string.isRequired,
   albums: PropTypes.arrayOf(PropTypes.object),
+  featured: PropTypes.bool,
 }
 
 export default AlbumShelf

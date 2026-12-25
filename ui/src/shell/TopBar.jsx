@@ -18,7 +18,7 @@ const useStyles = makeStyles((theme) => ({
     alignItems: 'center',
     gap: 8,
     height: 64,
-    padding: '0 32px',
+    padding: '0 16px 0 12px',
     backgroundColor: 'transparent',
     borderRadius: 0,
     transition: 'background-color 160ms',
@@ -27,14 +27,12 @@ const useStyles = makeStyles((theme) => ({
       padding: '0 8px 0 4px',
     },
   },
-  nav: { display: 'flex', gap: 8 },
+  nav: { display: 'flex' },
   navBtn: {
     width: 32,
     height: 32,
     padding: 0,
-    color: '#fff',
-    backgroundColor: 'rgba(0,0,0,.7)',
-    '&:hover': { backgroundColor: 'rgba(0,0,0,.9)' },
+    color: theme.palette.text.secondary,
   },
   title: {
     flex: 1,
@@ -42,10 +40,11 @@ const useStyles = makeStyles((theme) => ({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    fontSize: 18,
-    fontWeight: 700,
-    letterSpacing: '-0.01em',
-    marginLeft: 8,
+    fontSize: 22,
+    lineHeight: '28px',
+    fontWeight: 600,
+    letterSpacing: '-0.015em',
+    marginLeft: 4,
   },
   hiddenTitle: {
     position: 'absolute',
@@ -53,17 +52,20 @@ const useStyles = makeStyles((theme) => ({
     opacity: 0,
     pointerEvents: 'none',
   },
-  scrolled: { backgroundColor: '#121212' },
+  scrolled: {
+    backgroundColor: 'rgba(14,13,12,0.7)',
+    backdropFilter: 'blur(22px)',
+  },
   tools: {
     display: 'flex',
     alignItems: 'center',
     gap: 4,
     marginLeft: 'auto',
-    color: '#b3b3b3',
+    color: theme.palette.text.secondary,
   },
 }))
 
-const TopBar = ({ mobile, onMenu }) => {
+const TopBar = ({ mobile, heading, onMenu }) => {
   const classes = useStyles()
   const [scrolled, setScrolled] = React.useState(false)
   React.useEffect(() => {
@@ -99,7 +101,7 @@ const TopBar = ({ mobile, onMenu }) => {
       )}
       <span
         id="react-admin-title"
-        className={mobile ? classes.title : classes.hiddenTitle}
+        className={mobile || heading ? classes.title : classes.hiddenTitle}
       />
       <div className={classes.tools}>
         <NowPlayingPanel />

@@ -8,39 +8,44 @@ import {
   ListItemText,
   Typography,
 } from '@material-ui/core'
-import { lighten, makeStyles } from '@material-ui/core/styles'
-import ArrowBackIcon from '@material-ui/icons/ArrowBack'
+import { makeStyles } from '@material-ui/core/styles'
+import { BackIcon } from './icons'
 import { adminItems } from './adminItems'
 
-const useStyles = makeStyles((theme) => {
-  const base = theme.palette.background.paper
-  return {
-    heading: {
-      fontSize: 18,
-      fontWeight: 700,
-      padding: theme.spacing(2, 2, 1),
-    },
-    item: {
-      height: 44,
-      borderRadius: 8,
-      margin: theme.spacing(0.5, 1),
+const useStyles = makeStyles((theme) => ({
+  heading: {
+    display: 'flex',
+    alignItems: 'center',
+    height: 34,
+    margin: '14px 4px 0',
+    padding: '0 12px',
+    fontSize: 13,
+    color: theme.palette.text.secondary,
+  },
+  item: {
+    height: 32,
+    gap: 12,
+    margin: '1px 4px',
+    padding: '0 12px',
+    width: 'auto',
+    borderRadius: 8,
+    color: theme.palette.text.secondary,
+    '& span': { fontSize: 14, fontWeight: 500 },
+    '&:hover': {
       color: theme.palette.text.primary,
-      '&:hover': {
-        backgroundColor: lighten(base, 0.04),
-      },
+      backgroundColor: theme.palette.action.hover,
     },
-    selected: {
-      backgroundColor: lighten(base, 0.08),
-    },
-    icon: {
-      minWidth: 36,
-      color: 'inherit',
-    },
-    iconSelected: {
-      color: theme.palette.primary.main,
-    },
-  }
-})
+  },
+  selected: {
+    color: theme.palette.text.primary,
+    '& span': { fontWeight: 600 },
+  },
+  icon: {
+    minWidth: 0,
+    color: 'inherit',
+    '& svg': { fontSize: 16 },
+  },
+}))
 
 const AdminNav = ({ onNavigate }) => {
   const classes = useStyles()
@@ -67,9 +72,7 @@ const AdminNav = ({ onNavigate }) => {
               onClick={() => onNavigate?.()}
               className={`${classes.item} ${selected ? classes.selected : ''}`}
             >
-              <ListItemIcon
-                className={`${classes.icon} ${selected ? classes.iconSelected : ''}`}
-              >
+              <ListItemIcon className={classes.icon}>
                 <Icon />
               </ListItemIcon>
               <ListItemText primary={label(item)} />
@@ -86,7 +89,7 @@ const AdminNav = ({ onNavigate }) => {
           className={classes.item}
         >
           <ListItemIcon className={classes.icon}>
-            <ArrowBackIcon />
+            <BackIcon />
           </ListItemIcon>
           <ListItemText
             primary={translate('admin.nav.backToMusic', {

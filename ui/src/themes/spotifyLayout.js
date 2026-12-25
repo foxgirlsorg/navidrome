@@ -1,4 +1,5 @@
-// Spotify-style theme: flat tone-stepped panels, one accent used only on actions and progress.
+// The new layout's theme: warm near-black surfaces, one accent for actions and progress.
+// spotifyTokens is what the sign-in page still uses.
 const tokens = {
   ground: '#000000',
   panel: '#121212',
@@ -10,25 +11,38 @@ const tokens = {
 
 export const spotifyTokens = tokens
 
+export const shellTokens = {
+  ground: '#0e0d0c',
+  card: '#181614',
+  raised: '#262320',
+  hover: 'rgba(38,35,32,0.6)',
+  border: '#282522',
+  input: '#48433d',
+  text: '#f6f3ee',
+  muted: '#aca69c',
+  ink: '#141210',
+}
+
 const font =
-  '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+  '"Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 
 const spotifyTheme = (accent) => ({
   themeName: 'Spotify',
   palette: {
     type: 'dark',
-    primary: { main: accent },
+    primary: { main: accent, contrastText: shellTokens.ink },
     secondary: { main: accent },
-    background: { default: tokens.ground, paper: tokens.panel },
-    text: { primary: tokens.text, secondary: tokens.muted },
-    divider: 'rgba(255,255,255,0.08)',
-    action: { hover: tokens.hover, selected: tokens.raised },
+    background: { default: shellTokens.ground, paper: shellTokens.card },
+    text: { primary: shellTokens.text, secondary: shellTokens.muted },
+    divider: shellTokens.border,
+    action: { hover: shellTokens.hover, selected: shellTokens.raised },
   },
-  shape: { borderRadius: 10 },
+  shape: { borderRadius: 8 },
   typography: {
+    button: { textTransform: 'none' },
     fontFamily: font,
-    h5: { fontWeight: 700, letterSpacing: '-0.02em' },
-    h6: { fontWeight: 700, letterSpacing: '-0.01em' },
+    h5: { fontWeight: 600, letterSpacing: '-0.015em' },
+    h6: { fontWeight: 600, letterSpacing: '-0.01em' },
   },
   overrides: {
     MuiPaper: {
@@ -37,45 +51,49 @@ const spotifyTheme = (accent) => ({
     },
     MuiAppBar: {
       colorSecondary: {
-        backgroundColor: tokens.ground,
-        color: tokens.text,
+        backgroundColor: shellTokens.ground,
+        color: shellTokens.text,
         boxShadow: 'none',
       },
       colorPrimary: {
-        backgroundColor: tokens.ground,
-        color: tokens.text,
+        backgroundColor: shellTokens.ground,
+        color: shellTokens.text,
         boxShadow: 'none',
       },
     },
     MuiButton: {
       containedPrimary: {
-        color: '#000',
-        fontWeight: 700,
+        color: shellTokens.ink,
+        fontWeight: 500,
         borderRadius: 999,
         boxShadow: 'none',
         transition:
           'transform 160ms cubic-bezier(.2,.7,.2,1), background-color 160ms',
-        '&:hover': { transform: 'scale(1.03)', boxShadow: 'none' },
+        '&:hover': { boxShadow: 'none' },
         '&:active': { transform: 'scale(0.98)' },
       },
-      textPrimary: { color: tokens.text },
+      textPrimary: { color: shellTokens.text },
     },
     MuiTableRow: {
       root: {
         transition: 'background-color 120ms',
-        '&:hover': { backgroundColor: 'rgba(255,255,255,0.1)' },
+        '&:hover': { backgroundColor: shellTokens.hover },
       },
       head: { '&:hover': { backgroundColor: 'transparent' } },
     },
     MuiTableCell: {
-      root: { borderBottomColor: 'transparent', padding: '8px 16px' },
+      root: {
+        borderBottomColor: 'transparent',
+        padding: '4px 12px',
+        height: 40,
+        '&:first-child': { borderRadius: '8px 0 0 8px' },
+        '&:last-child': { borderRadius: '0 8px 8px 0' },
+      },
+      body: { fontSize: 14, color: shellTokens.muted },
       head: {
-        color: tokens.muted,
-        fontWeight: 500,
-        fontSize: 12,
-        letterSpacing: '0.1em',
-        textTransform: 'uppercase',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
+        color: shellTokens.muted,
+        fontWeight: 400,
+        fontSize: 13,
         backgroundColor: 'transparent',
       },
     },
@@ -86,7 +104,7 @@ const spotifyTheme = (accent) => ({
         padding: '24px 32px 8px',
         '@media (max-width:599.95px)': { padding: '16px' },
       },
-      cardContents: { alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' },
+      cardContents: { alignItems: 'center', gap: 20, flexWrap: 'wrap' },
       coverParent: {
         '@media (max-width:599.95px)': {
           height: 160,
@@ -99,28 +117,29 @@ const spotifyTheme = (accent) => ({
       cover: {
         objectFit: 'cover',
         borderRadius: 4,
-        boxShadow: '0 4px 60px rgba(0,0,0,0.5)',
+        boxShadow: 'none',
       },
       content: { paddingBottom: 0 },
       recordName: {
-        fontSize: 'clamp(32px, 5.2vw, 72px)',
-        fontWeight: 900,
-        lineHeight: 1.05,
-        letterSpacing: '-0.04em',
-        margin: '4px 0 8px',
+        fontSize: 28,
+        fontWeight: 600,
+        lineHeight: '34px',
+        letterSpacing: '-0.02em',
+        margin: 0,
       },
       recordArtist: {
         fontSize: 14,
-        fontWeight: 700,
+        fontWeight: 500,
+        color: shellTokens.muted,
         '& a': { color: 'inherit' },
       },
-      recordMeta: { color: tokens.muted, fontSize: 14 },
+      recordMeta: { color: shellTokens.muted, fontSize: 13 },
     },
-    MuiChip: { root: { backgroundColor: tokens.raised } },
+    MuiChip: { root: { backgroundColor: shellTokens.raised } },
     RaLayout: {
-      root: { backgroundColor: tokens.ground },
+      root: { backgroundColor: shellTokens.ground },
       content: {
-        backgroundColor: tokens.panel,
+        backgroundColor: shellTokens.ground,
         borderRadius: 14,
         margin: '0 8px 8px 0',
         padding: 0,
@@ -130,23 +149,26 @@ const spotifyTheme = (accent) => ({
       contentWithSidebar: { padding: '0 0 0 8px' },
     },
     RaSidebar: {
-      fixed: { backgroundColor: tokens.panel, borderRadius: 14 },
+      fixed: { backgroundColor: shellTokens.ground, borderRadius: 14 },
     },
     RaMenuItemLink: {
       root: {
-        color: tokens.muted,
+        color: shellTokens.muted,
         borderRadius: 8,
         margin: '1px 8px',
         transition: 'color 140ms, background-color 140ms',
-        '&:hover': { color: tokens.text, backgroundColor: tokens.raised },
+        '&:hover': {
+          color: shellTokens.text,
+          backgroundColor: shellTokens.raised,
+        },
       },
-      active: { color: tokens.text, backgroundColor: tokens.raised },
+      active: { color: shellTokens.text, backgroundColor: shellTokens.raised },
       icon: { color: 'inherit' },
     },
     NDLogin: {
       systemNameLink: { color: accent },
-      card: { minWidth: 300, backgroundColor: tokens.panel },
-      welcome: { color: tokens.text },
+      card: { minWidth: 300, backgroundColor: shellTokens.ground },
+      welcome: { color: shellTokens.text },
       button: { boxShadow: 'none' },
     },
   },

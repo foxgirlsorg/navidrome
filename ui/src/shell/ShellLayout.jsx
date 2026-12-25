@@ -9,7 +9,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import { useMediaQuery } from '@material-ui/core'
 import spotifyTheme from '../themes/spotifyLayout'
 import spotifyStyles from '../layout/spotifyStyles'
-import { getAccentColor } from '../layout/layoutPreference'
+import { getShellAccent } from '../layout/layoutPreference'
 import { useSearchRefocus } from '../common'
 import config from '../config'
 import authProvider from '../authProvider'
@@ -21,11 +21,11 @@ import TopBar from './TopBar'
 import BottomTabs from './BottomTabs'
 import MobileDrawer from './MobileDrawer'
 import ErrorBoundary from './ErrorBoundary'
-import { useCoverTint } from './useCoverTint'
+import { useCoverGlow } from './useCoverTint'
 import { useActionTitles } from './useActionTitles'
 
-const accent = getAccentColor()
-const PLAYER_HEIGHT = 80
+const accent = getShellAccent()
+const PLAYER_HEIGHT = 84
 const TABS_HEIGHT = 56
 
 const useStyles = makeStyles((theme) => ({
@@ -56,12 +56,27 @@ const useStyles = makeStyles((theme) => ({
   main: {
     minWidth: 0,
     minHeight: (p) => `calc(100vh - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
-    backgroundColor: theme.palette.background.paper,
-    // The cover's colour washes the top of the page, as in Spotify.
-    backgroundImage:
-      'linear-gradient(180deg, var(--tint, #2a2a2a) 0, #121212 340px)',
-    backgroundRepeat: 'no-repeat',
-    transition: 'background-color 300ms',
+    backgroundColor: theme.palette.background.default,
+    position: 'relative',
+    isolation: 'isolate',
+    overflow: 'clip',
+    // The cover, blurred, glows behind the page head.
+    '&::before': {
+      content: '""',
+      position: 'absolute',
+      zIndex: -1,
+      top: -60,
+      left: -60,
+      right: -60,
+      height: 420,
+      backgroundImage: 'var(--cover)',
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      filter: 'blur(48px)',
+      opacity: 0.5,
+      maskImage: 'linear-gradient(#000, rgba(0,0,0,.85) 30%, transparent 92%)',
+      pointerEvents: 'none',
+    },
     display: 'flex',
     flexDirection: 'column',
     [theme.breakpoints.down('sm')]: {
@@ -91,12 +106,14 @@ const Frame = ({ children }) => {
   const closeDrawer = useCallback(() => setDrawer(false), [])
   const mainRef = React.useRef(null)
   useActionTitles(mainRef)
-  useCoverTint(
-    mainRef,
-    pathname,
-    /\/(album|playlist|artist)\/[^/]+\/show/.test(pathname) ||
-      /^\/(album|playlist|artist)\/[^/]+$/.test(pathname),
-  )
+  const detail = /\/(album|playlist|artist)\/[^/]+\/show/.test(pathname)
+  useCoverGlow(mainRef, pathname, detail)
+  const nowCover = useSelector((s) => s.player?.current?.cover)
+  useEffect(() => {
+    const root = document.documentElement
+    if (nowCover) root.style.setProperty('--now-cover', `url("${nowCover}")`)
+    return () => root.style.removeProperty('--now-cover')
+  }, [nowCover])
 
   return (
     <div className={classes.frame}>
@@ -106,8 +123,17 @@ const Frame = ({ children }) => {
         </aside>
       )}
       <div className={classes.main} ref={mainRef}>
-        <TopBar mobile={mobile} admin={admin} onMenu={() => setDrawer(true)} />
-        <main key={pathname} className={classes.page}>
+        <TopBar
+          mobile={mobile}
+          admin={admin}
+          heading={!detail && pathname !== '/'}
+          onMenu={() => setDrawer(true)}
+        />
+        <main
+          key={pathname}
+          className={classes.page}
+          data-detail={detail || undefined}
+        >
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
       </div>

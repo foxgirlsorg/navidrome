@@ -9,152 +9,107 @@ import {
 } from 'react-admin'
 import { useDrop } from 'react-dnd'
 import { makeStyles } from '@material-ui/core/styles'
-import HomeOutlinedIcon from '@material-ui/icons/HomeOutlined'
-import AlbumOutlinedIcon from '@material-ui/icons/AlbumOutlined'
-import MicNoneIcon from '@material-ui/icons/MicNone'
-import MusicNoteIcon from '@material-ui/icons/MusicNote'
-import FavoriteIcon from '@material-ui/icons/Favorite'
-import AddIcon from '@material-ui/icons/Add'
-import SettingsIcon from '@material-ui/icons/Settings'
+import {
+  AlbumIcon,
+  ArtistIcon,
+  HeartIcon,
+  HomeIcon,
+  PlaylistIcon,
+  PlusIcon,
+  RadioIcon,
+  SettingsIcon,
+  ShareIcon,
+  SongIcon,
+} from './icons'
 import config from '../config'
 import { canChangeTracks } from '../common'
 import { DraggableTypes } from '../consts'
 import AdminNav from './AdminNav'
 
-const MUTED = '#b3b3b3'
-const DIVIDER = '#282828'
-
-const useStyles = makeStyles((theme) => ({
-  root: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    minHeight: 0,
-  },
-  brand: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    padding: 24,
-    color: theme.palette.text.primary,
-    textDecoration: 'none',
-    fontWeight: 700,
-    fontSize: 22,
-    letterSpacing: '-0.02em',
-    minWidth: 0,
-  },
-  logo: {
-    height: 28,
-    width: 28,
-    borderRadius: 6,
-    objectFit: 'cover',
-    flexShrink: 0,
-  },
-  brandName: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  scroll: {
-    flex: 1,
-    minHeight: 0,
-    overflowY: 'auto',
-    padding: '0 16px 16px',
-  },
-  item: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 16,
-    height: 40,
-    color: MUTED,
-    textDecoration: 'none',
-    fontSize: 14,
-    fontWeight: 700,
-    minWidth: 0,
-    transition: 'color 120ms',
-    '& svg': { fontSize: 24, flexShrink: 0 },
-    '&:hover': { color: '#fff' },
-  },
-  itemText: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  active: { color: '#fff' },
-  sectionLabel: {
-    marginTop: 24,
-    color: MUTED,
-    fontSize: 11,
-    fontWeight: 700,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
-  },
-  tile: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 24,
-    height: 24,
-    borderRadius: 2,
-    flexShrink: 0,
-    transition: 'filter 120ms',
-  },
-  createTile: {
-    backgroundColor: MUTED,
-    color: '#000',
-    '& svg': { fontSize: 18 },
-  },
-  likedTile: {
-    backgroundColor: '#5038a0',
-    color: '#fff',
-    '& svg': { fontSize: 12 },
-  },
-  special: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 12,
-    height: 40,
-    color: MUTED,
-    textDecoration: 'none',
-    fontSize: 14,
-    fontWeight: 400,
-    minWidth: 0,
-    transition: 'color 120ms',
-    '&:hover': { color: '#fff' },
-    '&:hover $tile': { filter: 'brightness(1.25)' },
-  },
-  secondaryGroup: { marginTop: 16 },
-  divider: {
-    height: 1,
-    margin: '16px 0 8px',
-    backgroundColor: DIVIDER,
-  },
-  playlist: {
-    display: 'block',
-    height: 32,
-    lineHeight: '32px',
-    color: MUTED,
-    textDecoration: 'none',
-    fontSize: 14,
-    fontWeight: 400,
-    minWidth: 0,
-    transition: 'color 120ms',
-    '&:hover': { color: '#fff' },
-  },
-  dropping: { backgroundColor: 'rgba(255,255,255,.1)' },
-  secondary: {
-    display: 'block',
-    height: 32,
-    lineHeight: '32px',
-    color: MUTED,
-    textDecoration: 'none',
-    fontSize: 12,
-    fontWeight: 400,
-    transition: 'color 120ms',
-    '&:hover': { color: '#fff' },
-  },
-  bottom: { padding: '0 16px 16px' },
-}))
+const useStyles = makeStyles((theme) => {
+  const muted = theme.palette.text.secondary
+  const text = theme.palette.text.primary
+  return {
+    root: {
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100%',
+      minHeight: 0,
+    },
+    brand: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 10,
+      padding: '18px 20px 10px',
+      color: text,
+      textDecoration: 'none',
+      fontWeight: 500,
+      fontSize: 14,
+      minWidth: 0,
+    },
+    logo: {
+      height: 20,
+      width: 20,
+      borderRadius: 4,
+      objectFit: 'cover',
+      flexShrink: 0,
+    },
+    brandName: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    },
+    scroll: {
+      flex: 1,
+      minHeight: 0,
+      overflowX: 'hidden',
+      overflowY: 'auto',
+      padding: '0 4px 16px',
+    },
+    item: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 12,
+      height: 32,
+      margin: '1px 4px',
+      padding: '0 12px',
+      borderRadius: 8,
+      color: muted,
+      textDecoration: 'none',
+      fontSize: 14,
+      fontWeight: 500,
+      minWidth: 0,
+      transition: 'color 120ms, background-color 120ms',
+      '& svg': { fontSize: 16, flexShrink: 0 },
+      '&:hover': { color: text, backgroundColor: theme.palette.action.hover },
+    },
+    itemText: {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    },
+    active: { color: text, fontWeight: 600 },
+    section: {
+      display: 'flex',
+      alignItems: 'center',
+      height: 34,
+      margin: '14px 4px 0',
+      padding: '0 4px 0 12px',
+      color: muted,
+      fontSize: 13,
+      '& span': { flex: 1 },
+      '& a': {
+        display: 'flex',
+        padding: 8,
+        color: muted,
+        '&:hover': { color: text },
+      },
+      '& svg': { fontSize: 16 },
+    },
+    dropping: { backgroundColor: theme.palette.action.selected },
+    bottom: { padding: '0 4px 8px' },
+  }
+})
 
 const Item = ({ to, exact, icon, children, className, onNavigate }) => {
   const classes = useStyles()
@@ -193,11 +148,12 @@ const PlaylistItem = ({ pls, onNavigate }) => {
     <div ref={dropRef}>
       <NavLink
         to={`/playlist/${pls.id}/show`}
-        className={`${classes.playlist} ${isOver ? classes.dropping : ''}`}
+        className={`${classes.item} ${isOver ? classes.dropping : ''}`}
         activeClassName={classes.active}
         onClick={onNavigate}
         title={pls.name}
       >
+        <PlaylistIcon />
         <span className={classes.itemText}>{pls.name}</span>
       </NavLink>
     </div>
@@ -224,10 +180,11 @@ const Playlists = ({ onNavigate }) => {
       <NavLink
         to="/playlist"
         exact
-        className={classes.playlist}
+        className={classes.item}
         activeClassName={classes.active}
         onClick={onNavigate}
       >
+        <PlaylistIcon />
         {translate('shell.allPlaylists', { _: 'All playlists' })}
       </NavLink>
     </>
@@ -263,80 +220,61 @@ const SidebarContent = ({ admin, onNavigate }) => {
     <div className={classes.root}>
       {brand}
       <div className={classes.scroll}>
-        <Item to="/" exact icon={<HomeOutlinedIcon />} onNavigate={onNavigate}>
+        <Item exact to="/" icon={<HomeIcon />} onNavigate={onNavigate}>
           {translate('shell.home', { _: 'Home' })}
         </Item>
-        <Item to="/album" icon={<AlbumOutlinedIcon />} onNavigate={onNavigate}>
+
+        <div className={classes.section}>
+          <span>{translate('menu.library', { _: 'Library' })}</span>
+        </div>
+        <Item to="/album" icon={<AlbumIcon />} onNavigate={onNavigate}>
           {name('album', 'Albums')}
         </Item>
-        <Item to="/artist" icon={<MicNoneIcon />} onNavigate={onNavigate}>
+        <Item to="/artist" icon={<ArtistIcon />} onNavigate={onNavigate}>
           {name('artist', 'Artists')}
         </Item>
-        <Item to="/song" icon={<MusicNoteIcon />} onNavigate={onNavigate}>
+        <Item to="/song" icon={<SongIcon />} onNavigate={onNavigate}>
           {name('song', 'Songs')}
         </Item>
-
-        <div className={classes.sectionLabel}>
-          {translate('menu.playlists', { _: 'Playlists' })}
-        </div>
-        <NavLink
-          to="/playlist/create"
-          className={classes.special}
-          onClick={onNavigate}
-        >
-          <span className={`${classes.tile} ${classes.createTile}`}>
-            <AddIcon />
-          </span>
-          <span className={classes.itemText}>
-            {translate('shell.createPlaylist', { _: 'Create Playlist' })}
-          </span>
-        </NavLink>
         {config.enableFavourites && (
-          <NavLink
+          <Item
             to="/album/starred"
-            className={classes.special}
-            activeClassName={classes.active}
-            onClick={onNavigate}
+            icon={<HeartIcon />}
+            onNavigate={onNavigate}
           >
-            <span className={`${classes.tile} ${classes.likedTile}`}>
-              <FavoriteIcon />
-            </span>
-            <span className={classes.itemText}>
-              {translate('shell.likedSongs', { _: 'Liked Songs' })}
-            </span>
-          </NavLink>
+            {translate('shell.likedSongs', { _: 'Favourites' })}
+          </Item>
         )}
-        <div className={classes.divider} />
-        <Playlists onNavigate={onNavigate} />
+        <Item to="/radio" icon={<RadioIcon />} onNavigate={onNavigate}>
+          {name('radio', 'Radios')}
+        </Item>
+        {config.enableSharing && (
+          <Item to="/share" icon={<ShareIcon />} onNavigate={onNavigate}>
+            {name('share', 'Shares')}
+          </Item>
+        )}
 
-        <div className={classes.secondaryGroup}>
-          <NavLink
-            to="/radio"
-            className={classes.secondary}
-            activeClassName={classes.active}
+        <div className={classes.section}>
+          <span>{translate('menu.playlists', { _: 'Playlists' })}</span>
+          <Link
+            to="/playlist/create"
             onClick={onNavigate}
+            aria-label={translate('shell.createPlaylist', {
+              _: 'Create Playlist',
+            })}
           >
-            {name('radio', 'Radios')}
-          </NavLink>
-          {config.enableSharing && (
-            <NavLink
-              to="/share"
-              className={classes.secondary}
-              activeClassName={classes.active}
-              onClick={onNavigate}
-            >
-              {name('share', 'Shares')}
-            </NavLink>
-          )}
+            <PlusIcon />
+          </Link>
         </div>
+        <Playlists onNavigate={onNavigate} />
       </div>
-      {permissions === 'admin' && (
-        <div className={classes.bottom}>
+      <div className={classes.bottom}>
+        {permissions === 'admin' && (
           <Item to="/admin" icon={<SettingsIcon />} onNavigate={onNavigate}>
             {translate('shell.admin', { _: 'Admin' })}
           </Item>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

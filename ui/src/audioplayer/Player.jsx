@@ -31,6 +31,9 @@ import { sendNotification } from '../utils'
 import subsonic from '../subsonic'
 import locale from './locale'
 import { keyMap } from '../hotkeys'
+import PlayArrowIcon from '@material-ui/icons/PlayArrow'
+import PauseIcon from '@material-ui/icons/Pause'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import keyHandlers from './keyHandlers'
 import { reloadStaleSource } from './reloadStaleSource'
 import { calculateGain } from '../utils/calculateReplayGain'
@@ -214,6 +217,10 @@ const PlayerInstance = () => {
       showDestroy: true,
       showDownload: false,
       showLyric: true,
+      // The new layout draws its own round button, so it needs the bare glyphs
+      ...(getLayoutPreference() !== 'classic' && {
+        icon: { play: <PlayArrowIcon />, pause: <PauseIcon /> },
+      }),
       showReload: false,
       toggleMode: !isDesktop,
       glassBg: false,

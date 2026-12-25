@@ -37,6 +37,7 @@ import {
   isResourceDefaultView,
 } from '../personal/defaultViews'
 import config from '../config'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import AlbumInfo from './AlbumInfo'
 import ExpandInfoDialog from '../dialogs/ExpandInfoDialog'
 import { humanize } from 'inflection'
@@ -179,7 +180,10 @@ const AlbumFilter = (props) => {
 const AlbumListTitle = ({ albumListType }) => {
   const translate = useTranslate()
   let title = translate('resources.album.name', { smart_count: 2 })
-  if (albumListType) {
+  if (
+    albumListType &&
+    !(albumListType === 'all' && getLayoutPreference() !== 'classic')
+  ) {
     let listTitle = translate(`resources.album.lists.${albumListType}`, {
       smart_count: 2,
     })
