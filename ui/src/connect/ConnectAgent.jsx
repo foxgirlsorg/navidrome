@@ -11,6 +11,7 @@ import { positionNow, queueWindow, remoteDevice } from './logic'
 import { connectSnapshot, connectUi } from './reducer'
 import ConnectPanel from './ConnectPanel'
 import RemoteBar from './RemoteBar'
+import { toGain, toPosition } from '../playerbar/volume'
 
 const REPORT_MS = 10000
 const DRIFT_S = 2
@@ -46,7 +47,7 @@ const ConnectAgent = ({ audioInstance }) => {
         ...queueWindow(player.queue, current.uuid),
       }),
       position: audio?.currentTime || 0,
-      volume: audio?.volume ?? 1,
+      volume: toPosition(audio?.volume ?? 1),
       playing: !!song && !!audio && !audio.paused,
       blocked: blocked.current,
     }).catch(() => {}) // The stream may not be up yet; the next report follows.
@@ -65,18 +66,22 @@ const ConnectAgent = ({ audioInstance }) => {
     async ({ queue, index, position, playing: play }) => {
       const id = queue?.[index]
       if (!id) return
-      pending.current = { id, position, play, until: Date.now() + 15000 }
+      // The items playing now, to tell them from the reloaded ones.
+      const before = new Set(store.getState().player.queue.map((i) => i.uuid))
+      const next = { id, position, play, before, until: Date.now() + 15000 }
+      pending.current = next
       try {
         const { data } = await dataProvider.getMany('song', { ids: queue })
         const songs = Object.fromEntries(data.map((s) => [s.id, s]))
         if (!songs[id]) throw new Error('unavailable')
         dispatch({ ...playTracks(songs, queue, id), keepAll: true })
+        next.loadedAt = Date.now()
       } catch (e) {
         pending.current = null
         notify('connect.unavailable', 'warning')
       }
     },
-    [dataProvider, dispatch, notify],
+    [dataProvider, dispatch, notify, store],
   )
 
   useEffect(() => {
@@ -85,7 +90,12 @@ const ConnectAgent = ({ audioInstance }) => {
       const audio = audioRef.current
       if (!p || !audio) return
       const current = store.getState().player.current
-      const ready = current?.trackId === p.id && audio.readyState > 0
+      // Seeking before the new item runs would be undone by its load. Where the
+      // browser refuses to start it, give up waiting for that after a while.
+      const started =
+        current?.uuid && !p.before.has(current.uuid) && current.trackId === p.id
+      const stuck = p.loadedAt && Date.now() - p.loadedAt > 4000
+      const ready = (started || stuck) && audio.readyState > 0
       const late = Date.now() > p.until
       if (!ready && !late) return
       if (ready) {
@@ -108,7 +118,7 @@ const ConnectAgent = ({ audioInstance }) => {
       else if (cmd.action === 'next') audio.playNext()
       else if (cmd.action === 'prev') audio.playPrev()
       else if (cmd.action === 'seek') audio.currentTime = cmd.position || 0
-      else if (cmd.action === 'volume') audio.volume = cmd.volume || 0
+      else if (cmd.action === 'volume') audio.volume = toGain(cmd.volume || 0)
     },
     [load, start],
   )

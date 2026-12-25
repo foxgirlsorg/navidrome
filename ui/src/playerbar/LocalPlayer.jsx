@@ -19,6 +19,7 @@ import FullScreen from './FullScreen'
 import Lyrics from './Lyrics'
 import { cycleRepeat, repeatOf, toggleShuffle } from './modes'
 import SidePanel from './SidePanel'
+import { toGain, toPosition } from './volume'
 
 const useStyles = makeStyles({
   '@global': {
@@ -132,10 +133,10 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
         duration={duration}
         onSeek={seek}
         seekDisabled={radio}
-        volume={audio.muted ? 0 : audio.volume}
+        volume={audio.muted ? 0 : toPosition(audio.volume)}
         onVolume={(v) => {
           audio.muted = false
-          audio.volume = v
+          audio.volume = toGain(v)
         }}
       />
       {side && <SidePanel lyrics={lyrics(false)} queue={queueActions} />}

@@ -1,3 +1,5 @@
+import { toGain, toPosition } from '../playerbar/volume'
+
 const keyHandlers = (audioInstance, playerState) => {
   const nextSong = () => {
     const idx = playerState.queue.findIndex(
@@ -19,9 +21,9 @@ const keyHandlers = (audioInstance, playerState) => {
       audioInstance && audioInstance.togglePlay()
     },
     VOL_UP: () =>
-      (audioInstance.volume = Math.min(1, audioInstance.volume + 0.1)),
+      (audioInstance.volume = toGain(toPosition(audioInstance.volume) + 0.1)),
     VOL_DOWN: () =>
-      (audioInstance.volume = Math.max(0, audioInstance.volume - 0.1)),
+      (audioInstance.volume = toGain(toPosition(audioInstance.volume) - 0.1)),
     PREV_SONG: (e) => {
       if (!e.metaKey && prevSong()) audioInstance && audioInstance.playPrev()
     },
