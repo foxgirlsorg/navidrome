@@ -14,8 +14,9 @@ import (
 	"github.com/navidrome/navidrome/utils/req"
 )
 
-// Artists a user never wants picked for them. Their music stays in the library and plays when asked
-// for; it is only left out of songs the server chooses, such as random and similar songs.
+// blockedArtistsKey stores the artists a user never wants picked for them. Their music stays in the
+// library and plays when asked for; it is only left out of songs the server chooses, such as random
+// and similar songs.
 const blockedArtistsKey = "blockedArtists"
 
 func (api *Router) blockedArtists(ctx context.Context) ([]string, error) {

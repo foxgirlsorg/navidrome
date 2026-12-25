@@ -2,19 +2,22 @@ import React from 'react'
 import { SvgIcon } from '@material-ui/core'
 
 // Lucide outlines (ISC licence), drawn with 2px strokes.
-const outline = (children) => (props) => (
-  <SvgIcon {...props}>
-    <g
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </g>
-  </SvgIcon>
-)
+const outline = (children) => {
+  const Icon = (props) => (
+    <SvgIcon {...props}>
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {children}
+      </g>
+    </SvgIcon>
+  )
+  return Icon
+}
 
 export const HomeIcon = outline(
   <>

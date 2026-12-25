@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from 'react-admin'
 import clsx from 'clsx'
 import { makeStyles } from '@material-ui/core/styles'
-import { httpClient } from '../dataProvider'
 import subsonic from '../subsonic'
 import { activeLine, parseLyrics } from './lines'
 
@@ -47,7 +46,8 @@ const useLyrics = (songId) => {
     setAll(undefined)
     if (!songId) return
     let gone = false
-    httpClient(subsonic.url('getLyricsBySongId', songId))
+    subsonic
+      .getLyricsBySongId(songId)
       .then(({ json }) => {
         const list = json['subsonic-response'].lyricsList
         if (!gone) setAll(list?.structuredLyrics || [])

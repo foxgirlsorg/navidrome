@@ -152,6 +152,8 @@ const getBlockedArtists = () => blockedArtists('getBlockedArtists')
 const setArtistBlocked = (id, blocked) =>
   blockedArtists('setArtistBlocked', { id, blocked })
 
+const getLyricsBySongId = (id) => httpClient(url('getLyricsBySongId', id))
+
 const getTopSongs = (artist, count = 50) => {
   return httpClient(url('getTopSongs', null, { artist, count }))
 }
@@ -198,6 +200,7 @@ export default {
   getAlbumInfo,
   getArtistInfo,
   getTopSongs,
+  getLyricsBySongId,
   getBlockedArtists,
   setArtistBlocked,
   getSimilarSongs2,

@@ -8,7 +8,7 @@ import (
 
 var _ = Describe("dropBlocked", func() {
 	credit := func(id string) model.ParticipantList {
-		return model.ParticipantList{{Artist: model.Artist{ID: id}}}
+		return model.ParticipantList{{ID: id}}
 	}
 	var songs model.MediaFiles
 	BeforeEach(func() {
