@@ -37,21 +37,29 @@ jobs:
             echo "uptodate=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Merge (no conflict resolution shortcuts)
+      - uses: actions/setup-go@v5
+        if: steps.fetch.outputs.uptodate != 'true'
+        with:
+          go-version-file: go.mod
+
+      # go.mod/go.sum conflict whenever both sides bump dependencies; take upstream's versions and
+      # let `go mod tidy` add ours back. Any other conflict is left for a person.
+      - name: Merge
         id: merge
         if: steps.fetch.outputs.uptodate != 'true'
         run: |
           if git merge upstream/master -m "Merge upstream navidrome/navidrome master"; then
             echo "clean=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$(git diff --name-only --diff-filter=U | grep -v -x -E 'go\.(mod|sum)')" ]; then
+            git checkout --theirs -- go.mod go.sum
+            go mod tidy
+            git add go.mod go.sum
+            git commit --no-edit
+            echo "clean=true" >> "$GITHUB_OUTPUT"
           else
+            echo "Conflicting files:"; git diff --name-only --diff-filter=U
             git merge --abort
-            echo "Merge conflicts: opening a PR for manual resolution"
           fi
-
-      - uses: actions/setup-go@v5
-        if: steps.merge.outputs.clean == 'true'
-        with:
-          go-version-file: go.mod
 
       - name: Build and test the merged result
         id: verify
@@ -72,9 +80,12 @@ jobs:
         env:
           GH_TOKEN: ${{ env.TOKEN }}
         run: |
-          git push --force origin upstream/master:refs/heads/upstream-sync
+          git push --force origin upstream/master:refs/heads/upstream-sync || true
           if [ -z "$(gh pr list --head upstream-sync --state open --json number --jq '.[0].number')" ]; then
             gh pr create --base master --head upstream-sync \
               --title "Sync upstream (needs manual merge)" \
-              --body "The automatic merge conflicted or failed build/tests. Resolve conflicts here and merge."
+              --body "The automatic merge conflicted or failed build/tests. Resolve conflicts here and merge." || true
           fi
+          # Fail the run so GitHub notifies the owner even when the PR could not be opened.
+          echo "::error::Upstream could not be merged automatically"
+          exit 1
