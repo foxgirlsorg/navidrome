@@ -1,7 +1,6 @@
 package s3
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"time"
@@ -32,7 +31,7 @@ var _ = Describe("cache expiry", func() {
 		expired := addFile("old.opus", 3*time.Hour+time.Minute)
 		recent := addFile("recent.opus", 3*time.Hour-time.Minute)
 
-		EvictExpired(context.Background())
+		EvictExpired(GinkgoT().Context())
 
 		Expect(expired).ToNot(BeAnExistingFile())
 		Expect(recent).To(BeAnExistingFile())
@@ -42,7 +41,7 @@ var _ = Describe("cache expiry", func() {
 		file := addFile("replayed.opus", 5*time.Hour)
 
 		Expect(touch(file)).To(BeTrue())
-		EvictExpired(context.Background())
+		EvictExpired(GinkgoT().Context())
 
 		Expect(file).To(BeAnExistingFile())
 	})
