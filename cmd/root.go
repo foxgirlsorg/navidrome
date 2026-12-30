@@ -13,6 +13,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/artwork"
+	"github.com/navidrome/navidrome/core/storage/s3"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -29,7 +30,6 @@ import (
 	_ "github.com/navidrome/navidrome/adapters/gotaglib"
 	_ "github.com/navidrome/navidrome/adapters/lastfm"
 	_ "github.com/navidrome/navidrome/adapters/listenbrainz"
-	_ "github.com/navidrome/navidrome/core/storage/s3"
 )
 
 var (
@@ -91,6 +91,7 @@ func runNavidrome(parentCtx context.Context) error {
 	g.Go(startPlaybackServer(ctx))
 	g.Go(startJellyfinDiscovery(ctx))
 	g.Go(schedulePeriodicBackup(ctx))
+	g.Go(scheduleS3CacheEviction(ctx))
 	g.Go(startInsightsCollector(ctx))
 	g.Go(scheduleDBAnalyzer(ctx))
 	g.Go(startPluginManager(ctx))
@@ -313,6 +314,14 @@ func schedulePeriodicBackup(ctx context.Context) func() error {
 			}
 		})
 
+		return err
+	}
+}
+
+func scheduleS3CacheEviction(ctx context.Context) func() error {
+	return func() error {
+		s3.EvictExpired(ctx)
+		_, err := scheduler.GetInstance().Add("@every 15m", func() { s3.EvictExpired(ctx) })
 		return err
 	}
 }

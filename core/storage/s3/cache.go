@@ -20,6 +20,9 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// cacheTTL is how long a cached file survives after its last use.
+const cacheTTL = 3 * time.Hour
+
 var (
 	group  singleflight.Group
 	trimMu sync.Mutex
@@ -46,11 +49,9 @@ func LocalPath(ctx context.Context, libraryPath, rel string) (string, error) {
 		return "", err
 	}
 	sum := sha1.Sum([]byte(bucket + "/" + key + "\x00" + st.ETag))
-	dir := filepath.Join(conf.Server().DataFolder.String(), "s3cache")
+	dir := cacheDir()
 	dst := filepath.Join(dir, hex.EncodeToString(sum[:])+filepath.Ext(rel))
-	if _, err := os.Stat(dst); err == nil {
-		now := time.Now()
-		_ = os.Chtimes(dst, now, now)
+	if touch(dst) {
 		return dst, nil
 	}
 	_, err, _ = group.Do(dst, func() (any, error) {
@@ -81,6 +82,49 @@ func LocalPath(ctx context.Context, libraryPath, rel string) (string, error) {
 	}
 	go trim(dir, dst)
 	return dst, nil
+}
+
+func cacheDir() string {
+	return filepath.Join(conf.Server().DataFolder.String(), "s3cache")
+}
+
+// touch marks a cached file as just used. It holds trimMu so eviction can't delete the file it reports.
+func touch(file string) bool {
+	trimMu.Lock()
+	defer trimMu.Unlock()
+	now := time.Now()
+	return os.Chtimes(file, now, now) == nil
+}
+
+// EvictExpired deletes cached files, including abandoned downloads, unused for longer than cacheTTL.
+func EvictExpired(ctx context.Context) {
+	trimMu.Lock()
+	defer trimMu.Unlock()
+	dir := cacheDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Error(ctx, "Could not read the S3 cache folder", "dir", dir, err)
+		}
+		return
+	}
+	var count int
+	var size int64
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || e.IsDir() || time.Since(info.ModTime()) <= cacheTTL {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			log.Warn(ctx, "Could not delete expired S3 cache file", "file", e.Name(), err)
+			continue
+		}
+		count++
+		size += info.Size()
+	}
+	if count > 0 {
+		log.Info(ctx, "Deleted expired S3 cache files", "count", count, "bytes", size)
+	}
 }
 
 // trim deletes the least recently used cached files until the cache fits its limit.
