@@ -73,7 +73,7 @@ const BottomTabs = ({ onLibrary }) => {
       ))}
       <button
         type="button"
-        className={`${classes.tab} ${/^\/(playlist|album|artist|song|liked|radio|share)/.test(pathname) ? classes.active : ''}`}
+        className={`${classes.tab} ${/^\/(playlist|album|artist|song|liked|radio|share|stats)/.test(pathname) ? classes.active : ''}`}
         onClick={onLibrary}
       >
         <LibraryIcon />

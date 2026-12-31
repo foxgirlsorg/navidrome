@@ -7,6 +7,7 @@ import {
   PluginIcon,
   SettingsIcon,
   ShareIcon,
+  StatsIcon,
   UsersIcon,
 } from './icons'
 import config from '../config'
@@ -30,6 +31,13 @@ export const adminItems = [
     label: 'Users',
     icon: UsersIcon,
     match: matchSection('/user'),
+  },
+  {
+    key: 'listening',
+    to: '/admin/listening',
+    label: 'Listening',
+    icon: StatsIcon,
+    match: matchSection('/admin/listening'),
   },
   {
     key: 'libraries',

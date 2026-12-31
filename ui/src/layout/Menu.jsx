@@ -11,6 +11,7 @@ import {
 import ViewListIcon from '@material-ui/icons/ViewList'
 import AlbumIcon from '@material-ui/icons/Album'
 import VpnKeyIcon from '@material-ui/icons/VpnKey'
+import EqualizerIcon from '@material-ui/icons/Equalizer'
 import PaletteIcon from '@material-ui/icons/Palette'
 import ShareIcon from '@material-ui/icons/Share'
 import SettingsIcon from '@material-ui/icons/Settings'
@@ -148,6 +149,24 @@ const Menu = ({ dense = false }) => {
         </>
       ) : (
         resources.filter(subItems('playlist')).map(renderResourceMenuItemLink)
+      )}
+      <MenuItemLink
+        to="/stats"
+        activeClassName={classes.active}
+        primaryText={translate('stats.name')}
+        leftIcon={<EqualizerIcon />}
+        sidebarIsOpen={open}
+        dense={dense}
+      />
+      {permissions === 'admin' && (
+        <MenuItemLink
+          to="/admin/listening"
+          activeClassName={classes.active}
+          primaryText={translate('stats.server.name')}
+          leftIcon={<EqualizerIcon />}
+          sidebarIsOpen={open}
+          dense={dense}
+        />
       )}
       {permissions === 'admin' && (
         <MenuItemLink

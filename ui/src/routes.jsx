@@ -7,8 +7,10 @@ import SharePage from './siteconfig/SharePage'
 import ServerSettings from './siteconfig/ServerSettings'
 import Storage from './siteconfig/Storage'
 import AdminHome from './shell/AdminHome'
+import Stats from './stats/Stats'
 import LikedSongs from './shell/LikedSongs'
 import Search from './shell/Search'
+import ServerListening from './stats/ServerListening'
 
 const routes = [
   <Route exact path="/admin" render={() => <AdminHome />} key={'admin'} />,
@@ -17,6 +19,13 @@ const routes = [
     path="/siteconfig/:page"
     render={({ match }) => <Redirect to={`/admin/${match.params.page}`} />}
     key={'siteconfig-legacy'}
+  />,
+  <Route exact path="/stats" render={() => <Stats />} key={'stats'} />,
+  <Route
+    exact
+    path="/admin/listening/:userId?"
+    render={({ match }) => <ServerListening userId={match.params.userId} />}
+    key={'admin-listening'}
   />,
   <Route exact path="/search" render={() => <Search />} key={'search'} />,
   <Route exact path="/liked" render={() => <LikedSongs />} key={'liked'} />,

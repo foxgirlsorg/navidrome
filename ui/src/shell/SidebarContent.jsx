@@ -10,6 +10,7 @@ import {
   SettingsIcon,
   ShareIcon,
   SongIcon,
+  StatsIcon,
 } from './icons'
 import config from '../config'
 import { shellTokens } from '../themes/spotifyLayout'
@@ -137,6 +138,7 @@ const SidebarContent = ({ admin, onNavigate }) => {
     ['/song', <SongIcon key="i" />, name('song')],
     ['/radio', <RadioIcon key="i" />, name('radio')],
     config.enableSharing && ['/share', <ShareIcon key="i" />, name('share')],
+    ['/stats', <StatsIcon key="i" />, translate('stats.name')],
     permissions === 'admin' && [
       '/admin',
       <SettingsIcon key="i" />,

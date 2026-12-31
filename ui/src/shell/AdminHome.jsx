@@ -7,6 +7,7 @@ import { adminItems } from './adminItems'
 
 const descriptions = {
   users: 'Create accounts and manage who is an admin.',
+  listening: 'See what everyone on this server plays.',
   libraries: 'Choose which folders Navidrome scans.',
   storage: 'Connect S3-compatible object storage for your music.',
   auth: 'Let people sign in with Google, GitHub, OIDC and map groups to admin.',

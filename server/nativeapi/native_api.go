@@ -97,6 +97,7 @@ func (api *Router) routes() http.Handler {
 		api.addInsightsRoute(r)
 		api.addQuickConnectRoute(r)
 		api.addAvatarRoute(r)
+		r.Get("/stats", getStats(api.ds))
 
 		r.With(adminOnlyMiddleware).Group(func(r chi.Router) {
 			api.addInspectRoute(r)
@@ -108,6 +109,7 @@ func (api *Router) routes() http.Handler {
 			api.addUserLibraryRoute(r)
 			api.addPluginRoute(r)
 			api.addMetadataRoute(r)
+			r.Get("/stats/listening", getServerListening(api.ds))
 			rx(r, "/library", api.libs.Repository(), true)
 		})
 	})

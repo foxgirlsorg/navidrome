@@ -76,6 +76,9 @@ export const DashboardIcon = outline(
     <rect x="3" y="16" width="7" height="5" rx="1" />
   </>,
 )
+export const StatsIcon = outline(
+  <path d="M3 3v18h18M8 17v-4M13 17V8M18 17V5" />,
+)
 export const UsersIcon = outline(
   <>
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

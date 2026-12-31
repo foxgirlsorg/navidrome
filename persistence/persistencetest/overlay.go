@@ -61,6 +61,7 @@ type Repos struct {
 	ArtworkQueue   func(model.ArtworkQueueRepository) model.ArtworkQueueRepository
 	Grant          func(model.GrantRepository) model.GrantRepository
 	UserIdentity   func(model.UserIdentityRepository) model.UserIdentityRepository
+	Stats          func(model.StatsRepository) model.StatsRepository
 }
 
 // Stub returns ds with the non-nil Repos wrappers applied, also inside every transaction it opens.
@@ -171,4 +172,8 @@ func (s *stubbed) Grant() model.GrantRepository {
 
 func (s *stubbed) UserIdentity() model.UserIdentityRepository {
 	return wrapRepo(s.repos.UserIdentity, s.DataStore.UserIdentity())
+}
+
+func (s *stubbed) Stats() model.StatsRepository {
+	return wrapRepo(s.repos.Stats, s.DataStore.Stats())
 }
