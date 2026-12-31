@@ -3,6 +3,7 @@ package persistence
 import (
 	"cmp"
 	"context"
+	"maps"
 	"time"
 
 	"github.com/deluan/rest"
@@ -42,9 +43,7 @@ var _ = Describe("StatsRepository", func() {
 		GinkgoHelper()
 		row := map[sqlb.SQL]any{"id": id, "path": id, "title": id, "library_id": libraryID, "missing": false,
 			"created_at": time.Date(2020, 5, 6, 23, 0, 0, 0, time.UTC), "updated_at": time.Now()}
-		for k, v := range values {
-			row[k] = v
-		}
+		maps.Copy(row, values)
 		insert("media_file", row, "id")
 	}
 	songsIn := func(groups []model.StatsGroup, name string) int64 {

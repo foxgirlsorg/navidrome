@@ -24,7 +24,7 @@ var _ = Describe("Stats", func() {
 	It("leaves the server's storage out for a user who is not an admin", func() {
 		ds := persistence.New(db.Db())
 		read := func(user model.User) map[string]any {
-			req := httptest.NewRequest(http.MethodGet, "/stats", nil)
+			req := httptest.NewRequestWithContext(GinkgoT().Context(), http.MethodGet, "/stats", nil)
 			w := httptest.NewRecorder()
 			getStats(ds)(w, req.WithContext(request.WithUser(req.Context(), user)))
 			Expect(w.Code).To(Equal(http.StatusOK))
