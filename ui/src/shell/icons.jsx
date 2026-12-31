@@ -101,6 +101,9 @@ export const PaletteIcon = outline(
     <path d="M13.5 6.5h.01M17.5 10.5h.01M8.5 7.5h.01M6.5 12.5h.01" />
   </>,
 )
+export const PluginIcon = outline(
+  <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />,
+)
 export const BackIcon = outline(<path d="m12 19-7-7 7-7M19 12H5" />)
 export const ShuffleIcon = outline(
   <path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h2c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M2 6h2c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />,

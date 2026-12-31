@@ -4,10 +4,12 @@ import {
   KeyIcon,
   LibraryIcon,
   PaletteIcon,
+  PluginIcon,
   SettingsIcon,
   ShareIcon,
   UsersIcon,
 } from './icons'
+import config from '../config'
 
 const matchExact = (path) => (pathname) => pathname === path
 
@@ -64,6 +66,17 @@ export const adminItems = [
     icon: ShareIcon,
     match: matchSection('/admin/share-page'),
   },
+  ...(config.pluginsEnabled
+    ? [
+        {
+          key: 'plugins',
+          to: '/plugin',
+          label: 'Plugins',
+          icon: PluginIcon,
+          match: matchSection('/plugin'),
+        },
+      ]
+    : []),
   {
     key: 'settings',
     to: '/admin/settings',

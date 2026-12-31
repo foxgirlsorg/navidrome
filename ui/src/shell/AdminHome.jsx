@@ -13,6 +13,7 @@ const descriptions = {
   branding:
     'Site name, logo, cover placeholders, accent colour and default layout.',
   'share-page': 'Choose what people see when you share music with them.',
+  plugins: 'Turn plugins on or off and change their settings.',
   settings: 'Every option normally set with environment variables.',
 }
 
