@@ -7,6 +7,7 @@ export const PLAYER_PLAY_TRACKS = 'PLAYER_PLAY_TRACKS'
 export const PLAYER_CURRENT = 'PLAYER_CURRENT'
 export const PLAYER_SET_VOLUME = 'PLAYER_SET_VOLUME'
 export const PLAYER_SET_MODE = 'PLAYER_SET_MODE'
+export const PLAYER_SET_SHUFFLE = 'PLAYER_SET_SHUFFLE'
 export const TRANSCODING_SET_PROFILE = 'TRANSCODING_SET_PROFILE'
 export const PLAYER_REFRESH_QUEUE = 'PLAYER_REFRESH_QUEUE'
 export const PLAYER_RENEW_CREDENTIALS = 'PLAYER_RENEW_CREDENTIALS'
@@ -67,6 +68,7 @@ export const shuffleTracks = (data, ids) => {
     type: PLAYER_PLAY_TRACKS,
     id: firstId,
     data: shuffled,
+    unshuffled: Object.keys(songs).map((id) => '_' + id),
   }
 }
 
@@ -105,6 +107,11 @@ export const setVolume = (volume) => ({
 export const setPlayMode = (mode) => ({
   type: PLAYER_SET_MODE,
   data: { mode },
+})
+
+export const setShuffle = (on) => ({
+  type: PLAYER_SET_SHUFFLE,
+  data: { on },
 })
 
 export const setTranscodingProfile = (profile) => ({

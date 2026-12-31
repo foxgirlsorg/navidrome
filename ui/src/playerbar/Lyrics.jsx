@@ -12,8 +12,6 @@ const useStyles = makeStyles((theme) => ({
     scrollbarWidth: 'none',
     padding: '40px 0',
     boxSizing: 'border-box',
-    maskImage:
-      'linear-gradient(transparent, #000 12%, #000 80%, transparent 100%)',
   },
   line: {
     display: 'block',
@@ -27,16 +25,15 @@ const useStyles = makeStyles((theme) => ({
     lineHeight: 1.3,
     padding: '10px 0',
     color: theme.palette.text.primary,
-    opacity: 0.35,
-    filter: 'blur(1.5px)',
+    opacity: 0.6,
     cursor: 'pointer',
-    transition: 'opacity 200ms, filter 200ms',
-    '&:hover, &:focus-visible': { opacity: 0.8, filter: 'none' },
+    transition: 'opacity 200ms',
+    '&:hover, &:focus-visible': { opacity: 0.85 },
   },
   large: { fontSize: 30, padding: '12px 0' },
-  active: { opacity: '1 !important', filter: 'none' },
-  plain: { opacity: 0.85, filter: 'none', cursor: 'default' },
-  empty: { color: theme.palette.text.secondary, padding: '24px 0' },
+  active: { opacity: '1 !important' },
+  plain: { opacity: 0.85, cursor: 'default' },
+  empty: { opacity: 0.7, padding: '24px 0' },
 }))
 
 // Asked of the server, which also reads .lrc files and lyrics plugins.
@@ -75,7 +72,11 @@ const Lyrics = ({ songId, position, onSeek, large }) => {
 
   if (!lyrics) {
     if (songId && !all) return null
-    return <div className={classes.empty}>{translate('connect.noLyrics')}</div>
+    return (
+      <div className={classes.empty} data-no-lyrics>
+        {translate('connect.noLyrics')}
+      </div>
+    )
   }
   return (
     <div className={classes.root}>

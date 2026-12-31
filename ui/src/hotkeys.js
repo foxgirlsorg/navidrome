@@ -1,4 +1,6 @@
 import config from './config'
+import { getLayoutPreference } from './layout/layoutPreference'
+
 const keyMap = {
   SHOW_HELP: { name: 'show_help', sequence: 'shift+?', group: 'Global' },
   TOGGLE_MENU: { name: 'toggle_menu', sequence: 'm', group: 'Global' },
@@ -8,6 +10,10 @@ const keyMap = {
   CURRENT_SONG: { name: 'current_song', sequence: 'shift+c', group: 'Player' },
   VOL_UP: { name: 'vol_up', sequence: '=', group: 'Player' },
   VOL_DOWN: { name: 'vol_down', sequence: '-', group: 'Player' },
+  ...(getLayoutPreference() !== 'classic' && {
+    SHUFFLE: { name: 'shuffle', sequence: 's', group: 'Player' },
+    REPEAT: { name: 'repeat', sequence: 'r', group: 'Player' },
+  }),
   ...(config.enableFavourites && {
     TOGGLE_LOVE: { name: 'toggle_love', sequence: 'l', group: 'Player' },
   }),

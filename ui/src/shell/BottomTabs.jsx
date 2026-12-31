@@ -1,29 +1,22 @@
 import React from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { makeStyles } from '@material-ui/core/styles'
-import HomeIcon from '@material-ui/icons/Home'
-import AlbumIcon from '@material-ui/icons/Album'
-import MicIcon from '@material-ui/icons/Mic'
-import MusicNoteIcon from '@material-ui/icons/MusicNote'
-import LibraryMusicIcon from '@material-ui/icons/LibraryMusic'
 import { useTranslate } from 'react-admin'
+import { TABS_HEIGHT } from '../playerbar/Bar'
+import { shellTokens } from '../themes/spotifyLayout'
+import { HomeIcon, LibraryIcon, SearchIcon } from './icons'
+import { SEARCH_PATH } from './searchPath'
 
 const useStyles = makeStyles((theme) => ({
-  '@global': {
-    // The player's full-screen mobile view takes over the bottom of the screen.
-    'body:has(.react-jinke-music-player-mobile) nav[aria-label="Main"]': {
-      display: 'none',
-    },
-  },
   bar: {
     position: 'fixed',
     left: 0,
     right: 0,
     bottom: 0,
-    height: 56,
+    height: TABS_HEIGHT,
     display: 'grid',
-    gridTemplateColumns: 'repeat(5, 1fr)',
-    backgroundColor: theme.palette.background.default,
+    gridTemplateColumns: 'repeat(3, 1fr)',
+    backgroundColor: shellTokens.ground,
     zIndex: 900,
     paddingBottom: 'env(safe-area-inset-bottom)',
   },
@@ -60,26 +53,9 @@ const BottomTabs = ({ onLibrary }) => {
       to: '/',
       exact: true,
       icon: HomeIcon,
-      label: translate('shell.home', { _: 'Home' }),
+      label: translate('shell.homeTitle'),
     },
-    {
-      to: '/album',
-      icon: AlbumIcon,
-      label: translate('resources.album.name', { smart_count: 2, _: 'Albums' }),
-    },
-    {
-      to: '/artist',
-      icon: MicIcon,
-      label: translate('resources.artist.name', {
-        smart_count: 2,
-        _: 'Artists',
-      }),
-    },
-    {
-      to: '/song',
-      icon: MusicNoteIcon,
-      label: translate('resources.song.name', { smart_count: 2, _: 'Songs' }),
-    },
+    { to: SEARCH_PATH, icon: SearchIcon, label: translate('shell.search') },
   ]
   return (
     <nav className={classes.bar} aria-label="Main">
@@ -97,11 +73,11 @@ const BottomTabs = ({ onLibrary }) => {
       ))}
       <button
         type="button"
-        className={`${classes.tab} ${/^\/(playlist|radio|share)/.test(pathname) ? classes.active : ''}`}
+        className={`${classes.tab} ${/^\/(playlist|album|artist|song|liked|radio|share)/.test(pathname) ? classes.active : ''}`}
         onClick={onLibrary}
       >
-        <LibraryMusicIcon />
-        {translate('shell.library', { _: 'Library' })}
+        <LibraryIcon />
+        {translate('shell.library')}
       </button>
     </nav>
   )

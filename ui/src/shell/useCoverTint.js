@@ -1,28 +1,34 @@
 import { useEffect } from 'react'
+import { css, inkOn } from './coverColor'
 
-// Sets --cover on the element from the first cover on pages that have a big one (album, playlist,
-// artist). Covers load late, so poll briefly after each navigation.
-export const useCoverGlow = (ref, pathname, enabled) => {
+// Colours the head of pages that have a big cover (album, playlist, artist) from that cover.
+// Covers load late, so poll briefly after each navigation.
+export const useCoverField = (ref, pathname, enabled) => {
   useEffect(() => {
     const el = ref.current
     if (!el) return undefined
-    el.style.removeProperty('--cover')
+    el.style.removeProperty('--page')
+    el.style.removeProperty('--page-ink')
     if (!enabled) return undefined
     let tries = 0
     const timer = setInterval(() => {
       const img = [...el.querySelectorAll('main img')].find(
-        (i) => i.complete && i.naturalWidth > 0 && i.width >= 120,
+        (i) => i.complete && i.naturalWidth > 0 && i.width >= 110,
       )
-      if (img) {
-        el.style.setProperty('--cover', `url("${img.src}")`)
-        clearInterval(timer)
-      } else if (++tries > 15) {
-        clearInterval(timer)
+      const color = img && averageColor(img)
+      if (color && !pale(color)) {
+        el.style.setProperty('--page', css(color))
+        el.style.setProperty('--page-ink', inkOn(color))
       }
-    }, 250)
+      if (color || ++tries > 60) clearInterval(timer)
+    }, 100)
     return () => clearInterval(timer)
   }, [ref, pathname, enabled])
 }
+
+// White and light grey (mostly the placeholder picture) would glare on the dark page.
+const pale = (rgb) =>
+  Math.min(...rgb) > 170 && Math.max(...rgb) - Math.min(...rgb) < 12
 
 // Average colour of an image, muted so it works as a flat band behind text.
 export const averageColor = (img) => {

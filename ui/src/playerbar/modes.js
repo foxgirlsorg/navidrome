@@ -1,15 +1,10 @@
 import { setPlayMode } from '../actions'
 
-const nextRepeat = {
-  order: 'orderLoop',
-  orderLoop: 'singleLoop',
-  singleLoop: 'order',
-  shufflePlay: 'orderLoop',
-}
+const modes = { off: 'order', all: 'orderLoop', one: 'singleLoop' }
+const next = { off: 'all', all: 'one', one: 'off' }
 
-// Shuffle and repeat are one play mode, so only one of them is on.
 export const repeatOf = (mode) =>
-  ({ orderLoop: 'all', singleLoop: 'one' })[mode]
-export const toggleShuffle = (mode) =>
-  setPlayMode(mode === 'shufflePlay' ? 'order' : 'shufflePlay')
-export const cycleRepeat = (mode) => setPlayMode(nextRepeat[mode] || 'order')
+  ({ orderLoop: 'all', singleLoop: 'one' })[mode] || 'off'
+export const nextRepeat = (repeat) => next[repeat] || 'off'
+export const setRepeat = (repeat) => setPlayMode(modes[repeat] || 'order')
+export const cycleRepeat = (mode) => setRepeat(nextRepeat(repeatOf(mode)))

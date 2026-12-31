@@ -5,7 +5,7 @@ import React, {
   useState,
   forwardRef,
 } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import {
   Datagrid,
   PureDatagridBody,
@@ -196,6 +196,11 @@ export const SongDatagridRow = ({
 }) => {
   const classes = useStyles()
   const isBlocked = useIsBlocked()
+  const current = useSelector(
+    (s) =>
+      !!record &&
+      s?.player?.current?.trackId === (record.mediaFileId || record.id),
+  )
   const fields = React.Children.toArray(children).filter((c) =>
     isValidElement(c),
   )
@@ -235,6 +240,8 @@ export const SongDatagridRow = ({
     className,
     classes.row,
     record.missing && classes.missingRow,
+    // Styled by the new layout only
+    current && 'nd-current',
   )
   const childCount = fields.length
   return (

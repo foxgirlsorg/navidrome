@@ -1,6 +1,9 @@
+import { setShuffle } from '../actions'
+import { cycleRepeat } from '../playerbar/modes'
 import { toGain, toPosition } from '../playerbar/volume'
 
-const keyHandlers = (audioInstance, playerState) => {
+const keyHandlers = (audioInstance, playerState, dispatch) => {
+  const loops = playerState.mode === 'orderLoop'
   const nextSong = () => {
     const idx = playerState.queue.findIndex(
       (item) => item.uuid === playerState.current.uuid,
@@ -25,14 +28,18 @@ const keyHandlers = (audioInstance, playerState) => {
     VOL_DOWN: () =>
       (audioInstance.volume = toGain(toPosition(audioInstance.volume) - 0.1)),
     PREV_SONG: (e) => {
-      if (!e.metaKey && prevSong()) audioInstance && audioInstance.playPrev()
+      if (!e.metaKey && (loops || prevSong()))
+        audioInstance && audioInstance.playPrev()
     },
     CURRENT_SONG: () => {
       window.location.href = `#/album/${playerState.current?.song.albumId}/show`
     },
     NEXT_SONG: (e) => {
-      if (!e.metaKey && nextSong()) audioInstance && audioInstance.playNext()
+      if (!e.metaKey && (loops || nextSong()))
+        audioInstance && audioInstance.playNext()
     },
+    SHUFFLE: () => dispatch(setShuffle(!playerState.shuffled)),
+    REPEAT: () => dispatch(cycleRepeat(playerState.mode)),
   }
 }
 

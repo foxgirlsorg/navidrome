@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation } from 'react-router-dom'
+import clsx from 'clsx'
 import { Notification } from 'react-admin'
 import { HotKeys } from 'react-hotkeys'
 import { toggleSidebar } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
 import { makeStyles } from '@material-ui/core/styles'
 import { useMediaQuery } from '@material-ui/core'
-import spotifyTheme from '../themes/spotifyLayout'
+import spotifyTheme, { accentInk, shellTokens } from '../themes/spotifyLayout'
 import spotifyStyles from '../layout/spotifyStyles'
 import { getShellAccent } from '../layout/layoutPreference'
 import { useSearchRefocus } from '../common'
@@ -21,70 +22,71 @@ import TopBar from './TopBar'
 import BottomTabs from './BottomTabs'
 import MobileDrawer from './MobileDrawer'
 import ErrorBoundary from './ErrorBoundary'
-import { useCoverGlow } from './useCoverTint'
+import { useCoverField } from './useCoverTint'
 import { useActionTitles } from './useActionTitles'
+import { BAR_HEIGHT, PHONE_BAR_HEIGHT, TABS_HEIGHT } from '../playerbar/Bar'
 import { SIDE_WIDTH } from '../playerbar/SidePanel'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
 
 const accent = getShellAccent()
-const PLAYER_HEIGHT = 84
-const TABS_HEIGHT = 56
+const GAP = 8
 
 const useStyles = makeStyles((theme) => ({
   ...spotifyStyles(accent),
   frame: {
     minHeight: '100vh',
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: shellTokens.ground,
     color: theme.palette.text.primary,
+    fontFamily: theme.typography.fontFamily,
     display: 'grid',
-    gridTemplateColumns: '232px minmax(0, 1fr)',
-    paddingBottom: (p) => (p.queue ? PLAYER_HEIGHT : 0),
-    paddingRight: (p) => (p.side ? SIDE_WIDTH : 0),
+    gridTemplateColumns: '280px minmax(0, 1fr)',
+    gap: GAP,
+    padding: GAP,
+    paddingBottom: (p) => (p.queue ? BAR_HEIGHT : GAP),
+    paddingRight: (p) => GAP + (p.side ? SIDE_WIDTH : 0),
+    boxSizing: 'border-box',
     [theme.breakpoints.down('sm')]: {
       gridTemplateColumns: 'minmax(0, 1fr)',
+      gap: 0,
       padding: 0,
-      paddingBottom: (p) => TABS_HEIGHT + (p.queue ? 8 : 0),
+      paddingBottom: (p) =>
+        `calc(${TABS_HEIGHT + (p.queue ? PHONE_BAR_HEIGHT + 12 : 0)}px + env(safe-area-inset-bottom))`,
     },
   },
   side: {
     position: 'sticky',
-    top: 0,
+    top: GAP,
     alignSelf: 'start',
-    height: (p) => `calc(100vh - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
-    backgroundColor: theme.palette.background.default,
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
+    height: (p) => `calc(100vh - ${GAP + (p.queue ? BAR_HEIGHT : GAP)}px)`,
+    minHeight: 0,
   },
   main: {
     minWidth: 0,
-    minHeight: (p) => `calc(100vh - ${p.queue ? PLAYER_HEIGHT : 0}px)`,
+    minHeight: (p) => `calc(100vh - ${GAP + (p.queue ? BAR_HEIGHT : GAP)}px)`,
     backgroundColor: theme.palette.background.default,
     position: 'relative',
-    isolation: 'isolate',
-    overflow: 'clip',
-    // The cover, blurred, glows behind the page head.
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      zIndex: -1,
-      top: -60,
-      left: -60,
-      right: -60,
-      height: 420,
-      backgroundImage: 'var(--cover)',
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      filter: 'blur(48px)',
-      opacity: 0.5,
-      maskImage: 'linear-gradient(#000, rgba(0,0,0,.85) 30%, transparent 92%)',
-      pointerEvents: 'none',
-    },
     display: 'flex',
     flexDirection: 'column',
+    // Until the cover's colour is known.
+    '--page': shellTokens.raised,
+    '--page-ink': shellTokens.text,
     [theme.breakpoints.down('sm')]: {
       minHeight: '100vh',
+      backgroundColor: shellTokens.ground,
     },
+  },
+  liked: { '--page': accent, '--page-ink': accentInk(accent) },
+  // The window scrolls, not the panel, so this fixed mask gives the panel its round corners.
+  corners: {
+    position: 'fixed',
+    zIndex: 850,
+    top: GAP,
+    left: 280 + 2 * GAP,
+    right: (p) => GAP + (p.side ? SIDE_WIDTH : 0),
+    bottom: (p) => (p.queue ? BAR_HEIGHT : GAP),
+    borderRadius: 10,
+    boxShadow: `0 0 0 ${GAP}px ${shellTokens.ground}`,
+    pointerEvents: 'none',
   },
   page: {
     flexGrow: 1,
@@ -114,14 +116,8 @@ const Frame = ({ children }) => {
   const mainRef = React.useRef(null)
   useActionTitles(mainRef)
   const detail = /\/(album|playlist|artist)\/[^/]+\/show/.test(pathname)
-  useCoverGlow(mainRef, pathname, detail)
-  const nowCover = useSelector((s) => s.player?.current?.cover)
-  useEffect(() => {
-    const root = document.documentElement
-    if (nowCover) root.style.setProperty('--now-cover', `url("${nowCover}")`)
-    return () => root.style.removeProperty('--now-cover')
-  }, [nowCover])
-
+  const liked = pathname === '/liked'
+  useCoverField(mainRef, pathname, detail)
   return (
     <div className={classes.frame}>
       {!mobile && (
@@ -129,11 +125,12 @@ const Frame = ({ children }) => {
           <SidebarContent admin={admin} />
         </aside>
       )}
-      <div className={classes.main} ref={mainRef}>
+      <div className={clsx(classes.main, liked && classes.liked)} ref={mainRef}>
         <TopBar
           mobile={mobile}
           admin={admin}
-          heading={!detail && pathname !== '/'}
+          detail={detail || liked}
+          heading={!detail && !/^\/($|search|liked)/.test(pathname)}
           onMenu={() => setDrawer(true)}
         />
         <main
@@ -144,12 +141,13 @@ const Frame = ({ children }) => {
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
       </div>
+      {!mobile && <div className={classes.corners} />}
       {mobile && (
         <>
           <MobileDrawer open={drawer} onClose={closeDrawer}>
             <SidebarContent admin={admin} onNavigate={closeDrawer} />
           </MobileDrawer>
-          {!admin && <BottomTabs onLibrary={() => setDrawer(true)} />}
+          <BottomTabs onLibrary={() => setDrawer(true)} />
         </>
       )}
     </div>

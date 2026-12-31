@@ -11,6 +11,7 @@ import { adminReducer, adminSaga, USER_LOGOUT } from 'react-admin'
 import throttle from 'lodash.throttle'
 import { loadState, saveState } from './persistState'
 import config from '../config'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import { blockedMiddleware } from '../blocked/logic'
 
 const createAdminStore = ({
@@ -60,6 +61,14 @@ const createAdminStore = ({
   if (persistedState?.player?.savedPlayIndex > 0) {
     persistedState.player.playIndex = persistedState.player.savedPlayIndex
   }
+  // Shuffle used to be a play mode, which only the classic layout still has.
+  if (
+    persistedState?.player?.mode === 'shufflePlay' &&
+    getLayoutPreference() !== 'classic'
+  ) {
+    persistedState.player.mode = 'order'
+    persistedState.player.shuffled = true
+  }
   const store = createStore(
     resettableAppReducer,
     persistedState,
@@ -78,11 +87,12 @@ const createAdminStore = ({
       saveState({
         theme: state.theme,
         library: state.library,
-        player: (({ queue, volume, savedPlayIndex, mode }) => ({
+        player: (({ queue, volume, savedPlayIndex, mode, shuffled }) => ({
           queue,
           volume,
           savedPlayIndex,
           mode,
+          shuffled,
         }))(state.player),
         albumView: state.albumView,
         settings: state.settings,

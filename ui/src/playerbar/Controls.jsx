@@ -8,6 +8,7 @@ import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import SkipNextIcon from '@material-ui/icons/SkipNext'
 import SkipPreviousIcon from '@material-ui/icons/SkipPrevious'
 import { RepeatIcon, RepeatOneIcon, ShuffleIcon } from '../shell/icons'
+import { shellTokens } from '../themes/spotifyLayout'
 import { clock } from './lines'
 
 const useStyles = makeStyles((theme) => ({
@@ -20,7 +21,7 @@ const useStyles = makeStyles((theme) => ({
   button: { padding: 6, color: theme.palette.text.secondary },
   skip: { color: theme.palette.text.primary },
   on: {
-    color: theme.palette.text.primary,
+    color: `var(--on-field, ${theme.palette.primary.main})`,
     '&::after': {
       content: '""',
       position: 'absolute',
@@ -35,7 +36,7 @@ const useStyles = makeStyles((theme) => ({
     width: 38,
     height: 38,
     padding: 0,
-    color: theme.palette.background.default,
+    color: shellTokens.ink,
     background: theme.palette.text.primary,
     '&:hover': {
       background: theme.palette.text.primary,
@@ -43,13 +44,18 @@ const useStyles = makeStyles((theme) => ({
     },
   },
   large: {
-    width: 64,
-    height: 64,
-    background: `var(--full-accent, ${theme.palette.primary.main})`,
-    '&:hover': {
-      background: `var(--full-accent, ${theme.palette.primary.main})`,
+    gap: 20,
+    '& $button': { padding: 10 },
+    '& $play': {
+      width: 64,
+      height: 64,
+      padding: 0,
+      color: shellTokens.ink,
     },
-    '& svg': { fontSize: 32 },
+    '& $on': { color: 'var(--on-field)' },
+    '& $play svg': { fontSize: 34 },
+    '& $skip svg': { fontSize: 32 },
+    [theme.breakpoints.down('sm')]: { gap: 0, justifyContent: 'space-between' },
   },
   progress: { display: 'flex', alignItems: 'center', gap: 10, width: '100%' },
   time: {
@@ -65,17 +71,23 @@ const useStyles = makeStyles((theme) => ({
     rowGap: 0,
     '& $slider': { gridColumn: '1 / -1', order: -1 },
     '& $time:last-child': { justifySelf: 'end', textAlign: 'right' },
-    '& $time': { textAlign: 'left' },
+    '& $time': { textAlign: 'left', color: 'inherit', opacity: 0.8 },
   },
   slider: {
     flex: 1,
     padding: '8px 0 !important',
-    color: `var(--full-accent, ${theme.palette.primary.main})`,
+    color: theme.palette.text.primary,
+    '&:hover': { color: `var(--on-field, ${theme.palette.primary.main})` },
     '&:hover $thumb': { opacity: 1 },
   },
   // Through `classes`: inside a nested theme the Mui class names get a suffix.
   thumb: { opacity: 0, '&:focus-visible': { opacity: 1 } },
-  rail: { height: 4, borderRadius: 2 },
+  rail: {
+    height: 4,
+    borderRadius: 2,
+    opacity: 1,
+    background: `var(--field-rail, ${shellTokens.input})`,
+  },
   track: { height: 4, borderRadius: 2 },
 }))
 
@@ -93,10 +105,13 @@ export const Transport = ({
 }) => {
   const classes = useStyles()
   const translate = useTranslate()
-  const button = (label, onClick, icon, className) => (
+  const active = !!repeat && repeat !== 'off'
+  const button = (label, onClick, icon, className, pressed) => (
     <IconButton
       className={clsx(classes.button, className)}
       aria-label={translate(label)}
+      aria-pressed={pressed}
+      title={translate(label)}
       onClick={onClick}
       disabled={disabled}
     >
@@ -104,13 +119,14 @@ export const Transport = ({
     </IconButton>
   )
   return (
-    <div className={classes.transport}>
+    <div className={clsx(classes.transport, large && classes.large)}>
       {onShuffle &&
         button(
           'connect.shuffle',
           onShuffle,
           <ShuffleIcon fontSize="small" />,
           shuffle && classes.on,
+          !!shuffle,
         )}
       {button(
         'player.previousTrackText',
@@ -122,19 +138,21 @@ export const Transport = ({
         playing ? 'player.clickToPauseText' : 'player.clickToPlayText',
         onToggle,
         playing ? <PauseIcon /> : <PlayArrowIcon />,
-        clsx(classes.play, large && classes.large),
+        classes.play,
       )}
       {button('player.nextTrackText', onNext, <SkipNextIcon />, classes.skip)}
       {onRepeat &&
         button(
-          'connect.repeat',
+          { one: 'connect.repeatOne', all: 'connect.repeatAll' }[repeat] ||
+            'connect.repeat',
           onRepeat,
           repeat === 'one' ? (
             <RepeatOneIcon fontSize="small" />
           ) : (
             <RepeatIcon fontSize="small" />
           ),
-          repeat && classes.on,
+          active && classes.on,
+          active,
         )}
     </div>
   )

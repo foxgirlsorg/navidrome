@@ -1,12 +1,11 @@
-import React, { useState } from 'react'
+import React from 'react'
 import PropTypes from 'prop-types'
 import { Link } from 'react-router-dom'
-import { useTranslate } from 'react-admin'
 import { makeStyles } from '@material-ui/core/styles'
 import { useIsBlocked } from '../blocked/useBlocked'
 import { Artwork } from '../common/Artwork'
+import Section from './Section'
 import { PlayButton } from '../common/PlayButton'
-import { averageColor } from './useCoverTint'
 
 const easing = 'cubic-bezier(.2,.7,.2,1)'
 
@@ -24,41 +23,6 @@ const useCardStyles = makeStyles((theme) => ({
         opacity: 1,
       },
     },
-  },
-  featured: {
-    width: 232,
-    [theme.breakpoints.down('xs')]: { width: 180 },
-    '& $name': { fontSize: 18, lineHeight: '24px', fontWeight: 600 },
-    '& $artist': { fontSize: 14 },
-  },
-  spine: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: '17%',
-    boxSizing: 'border-box',
-    padding: '10px 0',
-    borderRadius: '4px 0 0 4px',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    fontSize: 10,
-    fontWeight: 600,
-    pointerEvents: 'none',
-  },
-  spineName: {
-    flex: 1,
-    minHeight: 0,
-    writingMode: 'vertical-rl',
-    fontSize: 14,
-    lineHeight: '18px',
-    textAlign: 'center',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
   },
   coverWrap: {
     position: 'relative',
@@ -108,7 +72,7 @@ const useCardStyles = makeStyles((theme) => ({
   name: {
     marginTop: 8,
     fontSize: 14,
-    fontWeight: 500,
+    fontWeight: 600,
     lineHeight: '20px',
     color: theme.palette.text.primary,
     overflow: 'hidden',
@@ -131,23 +95,17 @@ const useCardStyles = makeStyles((theme) => ({
   },
 }))
 
-export const AlbumCard = ({ album, featured }) => {
+export const AlbumCard = ({ album }) => {
   const classes = useCardStyles()
-  const [color, setColor] = useState(null)
   const to = `/album/${album.id}/show`
   const artist = album.albumArtist || album.artist
   const isBlocked = useIsBlocked()
   return (
     <div
-      className={`${classes.card} ${featured ? classes.featured : ''}`}
+      className={classes.card}
       style={isBlocked(album) ? { opacity: 0.4 } : undefined}
     >
-      <div
-        className={classes.coverWrap}
-        onLoadCapture={
-          featured ? (e) => setColor(averageColor(e.target)) : undefined
-        }
-      >
+      <div className={classes.coverWrap}>
         <Link
           to={to}
           tabIndex={-1}
@@ -161,24 +119,6 @@ export const AlbumCard = ({ album, featured }) => {
             title={album.name}
           />
         </Link>
-        {color && (
-          <div
-            className={classes.spine}
-            aria-hidden="true"
-            style={{
-              backgroundColor: `rgb(${color.join(',')})`,
-              // Dark text on light bands, light text on dark ones
-              color:
-                color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114 > 110
-                  ? '#141210'
-                  : '#ffffff',
-            }}
-          >
-            <span>{album.maxYear || ''}</span>
-            <span className={classes.spineName}>{album.name}</span>
-            <span />
-          </div>
-        )}
         <PlayButton record={album} className={classes.playButton} />
       </div>
       <Link to={to} className={classes.textLink}>
@@ -195,46 +135,21 @@ export const AlbumCard = ({ album, featured }) => {
 
 AlbumCard.propTypes = {
   album: PropTypes.object.isRequired,
-  featured: PropTypes.bool,
 }
 
 const useShelfStyles = makeStyles((theme) => ({
-  root: {
-    marginBottom: theme.spacing(3),
-  },
-  header: {
-    display: 'flex',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    padding: '0 20px',
-    marginBottom: theme.spacing(1),
-  },
-  title: {
-    margin: 0,
-    fontSize: 18,
-    lineHeight: '24px',
-    fontWeight: 600,
-    letterSpacing: '-0.01em',
-    color: theme.palette.text.primary,
-  },
-  showAll: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: theme.palette.text.secondary,
-    textDecoration: 'none',
-    '&:hover': {
-      color: theme.palette.text.primary,
-      textDecoration: 'underline',
-    },
-  },
   scroller: {
     display: 'flex',
-    gap: 14,
+    gap: 20,
     overflowX: 'auto',
     overflowY: 'hidden',
     scrollSnapType: 'x proximity',
-    padding: '0 20px',
-    scrollPaddingLeft: '20px',
+    [theme.breakpoints.down('sm')]: {
+      gap: 12,
+      margin: '0 -16px',
+      padding: '0 16px',
+      scrollPaddingLeft: '16px',
+    },
     scrollbarWidth: 'none',
     msOverflowStyle: 'none',
     '&::-webkit-scrollbar': {
@@ -269,9 +184,8 @@ const skeletonCount = 6
 
 // albums === undefined means "still loading": a skeleton row is shown.
 // An empty array hides the whole shelf.
-const AlbumShelf = ({ title, to, albums, featured }) => {
+const AlbumShelf = ({ title, to, albums }) => {
   const classes = useShelfStyles()
-  const translate = useTranslate()
 
   if (Array.isArray(albums) && albums.length === 0) {
     return null
@@ -280,13 +194,7 @@ const AlbumShelf = ({ title, to, albums, featured }) => {
   const loading = albums === undefined
 
   return (
-    <section className={classes.root}>
-      <div className={classes.header}>
-        <h2 className={classes.title}>{title}</h2>
-        <Link to={to} className={classes.showAll}>
-          {translate('shell.home.showAll', { _: 'Show all' })}
-        </Link>
-      </div>
+    <Section title={title} to={to}>
       <div className={classes.scroller}>
         {loading
           ? Array.from({ length: skeletonCount }, (_, i) => (
@@ -294,19 +202,16 @@ const AlbumShelf = ({ title, to, albums, featured }) => {
                 <div className={classes.skeletonBox} />
               </div>
             ))
-          : albums.map((album) => (
-              <AlbumCard key={album.id} album={album} featured={featured} />
-            ))}
+          : albums.map((album) => <AlbumCard key={album.id} album={album} />)}
       </div>
-    </section>
+    </Section>
   )
 }
 
 AlbumShelf.propTypes = {
   title: PropTypes.string.isRequired,
-  to: PropTypes.string.isRequired,
+  to: PropTypes.string,
   albums: PropTypes.arrayOf(PropTypes.object),
-  featured: PropTypes.bool,
 }
 
 export default AlbumShelf

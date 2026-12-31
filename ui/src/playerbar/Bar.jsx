@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { useTranslate } from 'react-admin'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { IconButton, Slider } from '@material-ui/core'
+import { ButtonBase, IconButton, Slider } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
 import {
   DevicesIcon,
@@ -13,10 +13,17 @@ import {
   QueueIcon,
   VolumeIcon,
 } from '../shell/icons'
+import PauseIcon from '@material-ui/icons/Pause'
+import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import { connectUi } from '../connect/reducer'
+import { shellTokens } from '../themes/spotifyLayout'
 import { Progress, Transport } from './Controls'
+import { useNarrow } from './usePlayerBar'
 
-export const BAR_HEIGHT = 84
+export const BAR_HEIGHT = 88
+// On phones: the bar floats above the tabs.
+export const TABS_HEIGHT = 56
+export const PHONE_BAR_HEIGHT = 56
 
 const useStyles = makeStyles((theme) => ({
   bar: {
@@ -32,28 +39,53 @@ const useStyles = makeStyles((theme) => ({
     gap: 16,
     padding: '0 16px',
     boxSizing: 'border-box',
-    overflow: 'hidden',
-    isolation: 'isolate',
-    background: theme.palette.background.paper,
+    background: shellTokens.ground,
     color: theme.palette.text.primary,
     fontFamily: theme.typography.fontFamily,
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      zIndex: -1,
-      inset: -60,
-      backgroundImage: 'var(--bar-cover)',
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      filter: 'blur(48px)',
-      opacity: 0.22,
-    },
+  },
+  phone: {
+    position: 'fixed',
+    left: 8,
+    right: 8,
+    bottom: `calc(${TABS_HEIGHT + 4}px + env(safe-area-inset-bottom))`,
+    height: PHONE_BAR_HEIGHT,
+    zIndex: 1200,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 2,
+    paddingRight: 4,
+    borderRadius: 8,
+    overflow: 'hidden',
+    background: shellTokens.raised,
+    color: theme.palette.text.primary,
+    fontFamily: theme.typography.fontFamily,
+  },
+  open: {
+    flex: 1,
+    minWidth: 0,
+    height: '100%',
+    display: 'flex',
+    justifyContent: 'flex-start',
+    gap: 10,
+    padding: '0 8px',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+    '& $cover': { width: 40, height: 40, borderRadius: 4 },
+  },
+  played: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    width: '100%',
+    height: 2,
+    background: theme.palette.primary.main,
+    transformOrigin: 'left',
   },
   left: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 },
   cover: {
     width: 56,
     height: 56,
-    borderRadius: 6,
+    borderRadius: 4,
     objectFit: 'cover',
     flexShrink: 0,
   },
@@ -84,7 +116,7 @@ const useStyles = makeStyles((theme) => ({
   },
   tool: { padding: 7, color: 'inherit' },
   on: {
-    color: theme.palette.text.primary,
+    color: theme.palette.primary.main,
     '&::after': {
       content: '""',
       position: 'absolute',
@@ -165,6 +197,7 @@ const Bar = ({
   onVolume,
   noQueue,
   seekDisabled,
+  timer,
   ...transport
 }) => {
   const classes = useStyles()
@@ -193,12 +226,56 @@ const Bar = ({
       <span className={clsx(classes.line, className)}>{value}</span>
     )
 
+  const narrow = useNarrow()
+  if (narrow) {
+    return (
+      <div className={classes.phone} data-testid="player-bar">
+        <ButtonBase
+          className={classes.open}
+          aria-label={translate('connect.openPlayer')}
+          onClick={() => dispatch(connectUi({ fullscreen: true }))}
+        >
+          {cover && <img className={classes.cover} src={cover} alt="" />}
+          <span className={classes.text}>
+            {text(title, null, classes.title)}
+            {text(
+              where || artist,
+              null,
+              where ? classes.where : classes.artist,
+            )}
+          </span>
+        </ButtonBase>
+        {extra}
+        {tool(
+          'connect.title',
+          false,
+          () => dispatch(connectUi({ panelOpen: true })),
+          <DevicesIcon fontSize="small" />,
+        )}
+        <IconButton
+          aria-label={translate(
+            transport.playing
+              ? 'player.clickToPauseText'
+              : 'player.clickToPlayText',
+          )}
+          color="inherit"
+          disabled={disabled}
+          onClick={transport.onToggle}
+        >
+          {transport.playing ? <PauseIcon /> : <PlayArrowIcon />}
+        </IconButton>
+        {duration > 0 && (
+          <span
+            className={classes.played}
+            style={{ transform: `scaleX(${Math.min(1, position / duration)})` }}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div
-      className={classes.bar}
-      data-testid="player-bar"
-      style={cover ? { '--bar-cover': `url("${cover}")` } : undefined}
-    >
+    <div className={classes.bar} data-testid="player-bar">
       <div className={classes.left}>
         {cover && <img className={classes.cover} src={cover} alt="" />}
         <div className={classes.text}>
@@ -219,6 +296,7 @@ const Bar = ({
         />
       </div>
       <div className={classes.right}>
+        {timer}
         {tool(
           'connect.lyrics',
           side === 'lyrics',

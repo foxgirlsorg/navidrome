@@ -982,7 +982,9 @@
       "current_song": "Go to Current Song",
       "vol_up": "Volume Up",
       "vol_down": "Volume Down",
-      "toggle_love": "Add this track to favourites"
+      "toggle_love": "Add this track to favourites",
+      "shuffle": "Shuffle",
+      "repeat": "Repeat"
     }
   },
   "connect": {
@@ -1024,6 +1026,47 @@
     "favourite": "Favourite",
     "queueSummary": "%{at} of %{count} songs, %{minutes} min to come",
     "saveQueue": "Save as a playlist",
-    "clear": "Clear"
+    "clear": "Clear",
+    "repeatAll": "Repeat: all songs",
+    "repeatOne": "Repeat: this song",
+    "openPlayer": "Open the player",
+    "playingFrom": "Playing from",
+    "next": "Next: %{title}",
+    "sleep": {
+      "title": "Sleep timer",
+      "minutes": "%{smart_count} minute |||| %{smart_count} minutes",
+      "end": "At the end of this song",
+      "off": "Turn off",
+      "stopsIn": "Stops in %{smart_count} minute |||| Stops in %{smart_count} minutes",
+      "stopsAtEnd": "Stops at the end of this song"
+    }
+  },
+  "shell": {
+    "homeTitle": "Home",
+    "admin": "Admin",
+    "search": "Search",
+    "library": "Your library",
+    "liked": "Liked songs",
+    "all": "All",
+    "forward": "Forward",
+    "playing": "Playing",
+    "showAll": "Show all",
+    "showMore": "Show more",
+    "songs": "%{smart_count} song |||| %{smart_count} songs",
+    "plays": "%{smart_count} play |||| %{smart_count} plays",
+    "allOf": "All %{name}",
+    "createPlaylist": "Create a playlist",
+    "playNamed": "Play %{name}",
+    "shuffleNamed": "Shuffle %{name}",
+    "backOnShelf": "Back on the shelf",
+    "newOnShelf": "New on the shelf",
+    "jumpBackIn": "Jump back in",
+    "mostPlayedByYou": "Most played by you",
+    "emptyLibrary": "Your library is empty. Add music and run a scan.",
+    "searchPlaceholder": "Search songs, albums, artists, playlists",
+    "searchHint": "Find any song, album, artist or playlist in your library.",
+    "resultsFor": "Results for “%{text}”",
+    "noResults": "Nothing in your library matches “%{text}”. Check the spelling or try fewer words.",
+    "noLiked": "Songs you give a heart show up here."
   }
 }

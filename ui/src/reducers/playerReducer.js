@@ -11,10 +11,18 @@ import {
   PLAYER_SET_VOLUME,
   PLAYER_SYNC_QUEUE,
   PLAYER_SET_MODE,
+  PLAYER_SET_SHUFFLE,
   PLAYER_REFRESH_QUEUE,
   PLAYER_RENEW_CREDENTIALS,
 } from '../actions'
 import config from '../config'
+import { getLayoutPreference } from '../layout/layoutPreference'
+import {
+  addAtEnd,
+  addAfter,
+  shuffleQueue,
+  unshuffleQueue,
+} from './shuffleQueue'
 
 const initialState = {
   queue: [],
@@ -102,19 +110,38 @@ const mapToAudioLists = (item) => {
 const reduceClearQueue = (state) => ({
   ...initialState,
   mode: state.mode,
+  shuffled: state.shuffled,
   clear: true,
 })
 
-const reducePlayTracks = (state, { data, id }) => {
+// The classic layout has no control to turn a shuffled queue back.
+const canShuffleQueue = () => getLayoutPreference() !== 'classic'
+
+const reducePlayTracks = (state, { data, id, picked, keepAll, unshuffled }) => {
   let playIndex = 0
-  const queue = Object.keys(data).map((key, idx) => {
+  let queue = Object.keys(data).map((key, idx) => {
     if (key === id) {
       playIndex = idx
     }
     return mapToAudioLists(data[key])
   })
+  let shuffled = false
+  if (canShuffleQueue() && unshuffled) {
+    // Already in random order: only remember where each song came from.
+    const position = new Map(unshuffled.map((key, i) => [key, i]))
+    queue = Object.keys(data).map((key, i) => ({
+      ...queue[i],
+      position: position.get(key),
+    }))
+    shuffled = true
+  } else if (canShuffleQueue() && state.shuffled && !keepAll) {
+    queue = shuffleQueue(queue, picked ? playIndex : -1)
+    playIndex = 0
+    shuffled = true
+  }
   return {
     ...state,
+    shuffled,
     queue,
     playIndex,
     clear: true,
@@ -133,32 +160,20 @@ const reduceSetTrack = (state, { data }) => {
 }
 
 const reduceAddTracks = (state, { data }) => {
-  const queue = state.queue
-  Object.keys(data).forEach((id) => {
-    queue.push(mapToAudioLists(data[id]))
-  })
-  return { ...state, queue, clear: false }
+  const tracks = Object.keys(data).map((id) => mapToAudioLists(data[id]))
+  return { ...state, queue: addAtEnd(state.queue, tracks), clear: false }
 }
 
 const reducePlayNext = (state, { data }) => {
   const newTracks = Object.keys(data).map((id) => mapToAudioLists(data[id]))
-  const newQueue = []
-  const current = state.current || {}
-  let foundPos = false
-  state.queue.forEach((item) => {
-    newQueue.push(item)
-    if (item.uuid === current.uuid) {
-      foundPos = true
-      newQueue.push(...newTracks)
-    }
-  })
-  if (!foundPos) {
-    newQueue.push(...newTracks)
-  }
+  const at = state.queue.findIndex((item) => item.uuid === state.current?.uuid)
 
   return {
     ...state,
-    queue: newQueue,
+    queue:
+      at < 0
+        ? addAtEnd(state.queue, newTracks)
+        : addAfter(state.queue, at, newTracks),
     clear: true,
     autoPlay: true,
   }
@@ -234,6 +249,30 @@ const reduceMode = (state, { data: { mode } }) => {
   }
 }
 
+const reduceShuffle = (state, { data: { on } }) => {
+  // A queue restored at startup has a playIndex too, but nobody asked to play it yet.
+  const pending = state.playIndex != null && state.autoPlay !== false
+  const playing = state.queue.findIndex(
+    (item) => item.uuid === state.current?.uuid,
+  )
+  const at = pending
+    ? state.playIndex
+    : playing >= 0
+      ? playing
+      : (state.savedPlayIndex ?? -1)
+  const uuid = state.queue[at]?.uuid
+  const queue = on ? shuffleQueue(state.queue, at) : unshuffleQueue(state.queue)
+  const index = uuid ? queue.findIndex((item) => item.uuid === uuid) : -1
+  return {
+    ...state,
+    shuffled: on,
+    queue,
+    clear: true,
+    playIndex: pending ? index : undefined,
+    savedPlayIndex: pending ? state.savedPlayIndex : index,
+  }
+}
+
 export const playerReducer = (previousState = initialState, payload) => {
   const { type } = payload
   switch (type) {
@@ -255,6 +294,8 @@ export const playerReducer = (previousState = initialState, payload) => {
       return reduceCurrent(previousState, payload)
     case PLAYER_SET_MODE:
       return reduceMode(previousState, payload)
+    case PLAYER_SET_SHUFFLE:
+      return reduceShuffle(previousState, payload)
     case PLAYER_RENEW_CREDENTIALS:
       return reduceRenewCredentials(previousState)
     case PLAYER_REFRESH_QUEUE: {

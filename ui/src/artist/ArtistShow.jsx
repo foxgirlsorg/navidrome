@@ -20,6 +20,8 @@ import {
   Title,
 } from '../common/index.js'
 import ArtistActions from './ArtistActions'
+import ArtistTopTracks, { ArtistAlbumsTitle } from './ArtistTopTracks'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import { makeStyles } from '@material-ui/core'
 
 const useStyles = makeStyles(
@@ -120,6 +122,12 @@ const ArtistShowLayout = (props) => {
         <div className={classes.actionsContainer}>
           <ArtistActions record={record} className={classes.actions} />
         </div>
+      )}
+      {record && getLayoutPreference() !== 'classic' && (
+        <>
+          <ArtistTopTracks id={record.id} />
+          <ArtistAlbumsTitle />
+        </>
       )}
       {record && (
         <ReferenceManyField

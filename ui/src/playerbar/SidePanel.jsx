@@ -6,7 +6,7 @@ import { Button, ButtonBase, IconButton } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
 import DragIndicatorIcon from '@material-ui/icons/DragIndicator'
 import EqualizerIcon from '@material-ui/icons/Equalizer'
-import { openSaveQueueDialog } from '../actions'
+import { openSaveQueueDialog, setShuffle } from '../actions'
 import { useIsBlocked } from '../blocked/useBlocked'
 import { connectUi } from '../connect/reducer'
 import {
@@ -15,27 +15,39 @@ import {
   RepeatOneIcon,
   ShuffleIcon,
 } from '../shell/icons'
+import { shellTokens } from '../themes/spotifyLayout'
 import { BAR_HEIGHT } from './Bar'
 import { clock } from './lines'
-import { cycleRepeat, repeatOf, toggleShuffle } from './modes'
+import { cycleRepeat, repeatOf } from './modes'
+import SleepTimer from './SleepTimer'
 
-export const SIDE_WIDTH = 340
+// With the gap that sets it apart from the page.
+export const SIDE_WIDTH = 336
 
 const useStyles = makeStyles((theme) => ({
   root: {
     position: 'fixed',
-    top: 0,
-    right: 0,
+    top: 8,
+    right: 8,
     bottom: BAR_HEIGHT,
-    width: SIDE_WIDTH,
+    width: SIDE_WIDTH - 8,
+    borderRadius: 10,
     zIndex: 1100,
     display: 'flex',
     flexDirection: 'column',
     padding: '12px 12px 0 20px',
     boxSizing: 'border-box',
-    background: theme.palette.background.paper,
+    background: shellTokens.card,
     color: theme.palette.text.primary,
     fontFamily: theme.typography.fontFamily,
+    [theme.breakpoints.down('sm')]: {
+      inset: 0,
+      width: 'auto',
+      borderRadius: 0,
+      zIndex: 1310,
+      padding:
+        'calc(8px + env(safe-area-inset-top)) 12px env(safe-area-inset-bottom) 20px',
+    },
   },
   head: { display: 'flex', alignItems: 'center', gap: 18 },
   tab: {
@@ -59,7 +71,12 @@ const useStyles = makeStyles((theme) => ({
   },
   count: { flex: 1 },
   mode: { color: theme.palette.text.secondary },
-  modeOn: { color: theme.palette.text.primary },
+  modeOn: { color: theme.palette.primary.main },
+  timer: {
+    padding: 3,
+    color: theme.palette.text.secondary,
+    '& svg': { fontSize: 17 },
+  },
   row: {
     display: 'flex',
     alignItems: 'center',
@@ -78,7 +95,7 @@ const useStyles = makeStyles((theme) => ({
     textAlign: 'left',
     fontFamily: 'inherit',
   },
-  cover: { width: 38, height: 38, borderRadius: 4, objectFit: 'cover' },
+  cover: { width: 40, height: 40, borderRadius: 4, objectFit: 'cover' },
   text: { flex: 1, minWidth: 0 },
   line: {
     display: 'block',
@@ -90,8 +107,19 @@ const useStyles = makeStyles((theme) => ({
   title: { fontWeight: 600 },
   dim: { color: theme.palette.text.secondary, fontSize: 12 },
   current: { color: theme.palette.primary.main },
-  remove: { opacity: 0, padding: 4, '&:focus-visible': { opacity: 1 } },
-  grip: { cursor: 'grab', color: theme.palette.text.secondary },
+  remove: {
+    opacity: 0,
+    padding: 4,
+    '&:focus-visible': { opacity: 1 },
+    // No hover on a touch screen, so it always shows.
+    '@media (hover: none)': { opacity: 1 },
+  },
+  grip: {
+    cursor: 'grab',
+    color: theme.palette.text.secondary,
+    // Native dragging needs a mouse.
+    '@media (hover: none)': { display: 'none' },
+  },
   foot: { padding: '8px 0 16px' },
 }))
 
@@ -101,6 +129,7 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
   const queue = useSelector((s) => s.player.queue)
   const uuid = useSelector((s) => s.player.current?.uuid)
   const mode = useSelector((s) => s.player.mode)
+  const shuffled = useSelector((s) => !!s.player.shuffled)
   const dragged = useRef(null)
   const isBlocked = useIsBlocked()
   const toggle = (label, on, action, Icon) => (
@@ -109,7 +138,8 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
       className={clsx(classes.mode, on && classes.modeOn)}
       aria-label={translate(label)}
       aria-pressed={!!on}
-      onClick={() => dispatch(action(mode))}
+      title={translate(label)}
+      onClick={() => dispatch(action())}
     >
       <Icon style={{ fontSize: 17 }} />
     </IconButton>
@@ -132,16 +162,17 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
             minutes: Math.round(left / 60),
           })}
         </span>
+        <SleepTimer className={classes.timer} onClassName={classes.modeOn} />
         {toggle(
           'connect.shuffle',
-          mode === 'shufflePlay',
-          toggleShuffle,
+          shuffled,
+          () => setShuffle(!shuffled),
           ShuffleIcon,
         )}
         {toggle(
           'connect.repeat',
-          repeatOf(mode),
-          cycleRepeat,
+          repeatOf(mode) !== 'off',
+          () => cycleRepeat(mode),
           repeatOf(mode) === 'one' ? RepeatOneIcon : RepeatIcon,
         )}
       </div>

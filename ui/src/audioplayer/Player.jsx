@@ -38,7 +38,8 @@ import locale from './locale'
 import { keyMap } from '../hotkeys'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import PauseIcon from '@material-ui/icons/Pause'
-import { getLayoutPreference } from '../layout/layoutPreference'
+import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
+import spotifyTheme from '../themes/spotifyLayout'
 import keyHandlers from './keyHandlers'
 import { reloadStaleSource } from './reloadStaleSource'
 import { calculateGain } from '../utils/calculateReplayGain'
@@ -437,8 +438,8 @@ const PlayerInstance = () => {
   }
 
   const handlers = useMemo(
-    () => keyHandlers(audioInstance, playerState),
-    [audioInstance, playerState],
+    () => keyHandlers(audioInstance, playerState, dispatch),
+    [audioInstance, playerState, dispatch],
   )
 
   useEffect(() => {
@@ -476,8 +477,19 @@ const PlayerInstance = () => {
     }
   }, [audioInstance])
 
+  // Both layouts' themes write the same global class names, so only the one in use may load.
+  const muiTheme = useMemo(
+    () =>
+      createMuiTheme(
+        getLayoutPreference() === 'classic'
+          ? theme
+          : spotifyTheme(getShellAccent()),
+      ),
+    [theme],
+  )
+
   return (
-    <ThemeProvider theme={createMuiTheme(theme)}>
+    <ThemeProvider theme={muiTheme}>
       {authenticated && <ConnectAgent audioInstance={audioInstance} />}
       {visible && playerBar && !remoteShown && (
         <LocalPlayer audioInstance={audioInstance} playerRef={playerRef} />

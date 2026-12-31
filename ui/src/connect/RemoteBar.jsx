@@ -17,6 +17,7 @@ import Bar from '../playerbar/Bar'
 import Lyrics from '../playerbar/Lyrics'
 import SidePanel from '../playerbar/SidePanel'
 import FullScreen from '../playerbar/FullScreen'
+import { nextRepeat } from '../playerbar/modes'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
 
 const useStyles = makeStyles((theme) => ({
@@ -96,6 +97,14 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
       onToggle: () => send({ action: state.playing ? 'pause' : 'play' }),
       onPrev: () => send({ action: 'prev' }),
       onNext: () => send({ action: 'next' }),
+      ...(remote &&
+        state?.shuffle !== undefined && {
+          shuffle: state.shuffle,
+          onShuffle: () => send({ action: 'shuffle', shuffle: !state.shuffle }),
+          repeat: state.repeat,
+          onRepeat: () =>
+            send({ action: 'repeat', repeat: nextRepeat(state.repeat) }),
+        }),
     }
     const title = state?.title || translate('connect.waiting')
     const cover = (size) =>
@@ -142,6 +151,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             cover={cover(800)}
             title={title}
             artist={state?.artist}
+            noQueue
             lyrics={lyrics(true)}
             progress={{
               position,

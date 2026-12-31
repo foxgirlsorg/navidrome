@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useDataProvider, useNotify } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
-import { playTracks } from '../actions'
+import { playTracks, setShuffle } from '../actions'
 import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
@@ -11,6 +11,7 @@ import { positionNow, queueWindow, remoteDevice } from './logic'
 import { connectSnapshot, connectUi } from './reducer'
 import ConnectPanel from './ConnectPanel'
 import RemoteBar from './RemoteBar'
+import { repeatOf, setRepeat } from '../playerbar/modes'
 import { toGain, toPosition } from '../playerbar/volume'
 
 const REPORT_MS = 10000
@@ -50,6 +51,10 @@ const ConnectAgent = ({ audioInstance }) => {
       volume: toPosition(audio?.volume ?? 1),
       playing: !!song && !!audio && !audio.paused,
       blocked: blocked.current,
+      ...(getLayoutPreference() !== 'classic' && {
+        shuffle: !!player.shuffled,
+        repeat: repeatOf(player.mode),
+      }),
     }).catch(() => {}) // The stream may not be up yet; the next report follows.
   }, [store])
 
@@ -112,6 +117,8 @@ const ConnectAgent = ({ audioInstance }) => {
     (cmd) => {
       const audio = audioRef.current
       if (cmd.action === 'transfer') return load(cmd)
+      if (cmd.action === 'shuffle') return dispatch(setShuffle(!!cmd.shuffle))
+      if (cmd.action === 'repeat') return dispatch(setRepeat(cmd.repeat))
       if (!audio) return
       if (cmd.action === 'play') start()
       else if (cmd.action === 'pause') audio.pause()
@@ -120,7 +127,7 @@ const ConnectAgent = ({ audioInstance }) => {
       else if (cmd.action === 'seek') audio.currentTime = cmd.position || 0
       else if (cmd.action === 'volume') audio.volume = toGain(cmd.volume || 0)
     },
-    [load, start],
+    [dispatch, load, start],
   )
   const runRef = useRef(run)
   runRef.current = run
@@ -190,11 +197,13 @@ const ConnectAgent = ({ audioInstance }) => {
 
   // The store learns of a new song after the audio events, so report again.
   const currentUuid = useSelector((s) => s.player.current?.uuid)
+  const mode = useSelector((s) => s.player.mode)
+  const shuffled = useSelector((s) => s.player.shuffled)
   useEffect(() => {
     if (!currentUuid) return
     const timer = setTimeout(report, 300)
     return () => clearTimeout(timer)
-  }, [currentUuid, report])
+  }, [currentUuid, mode, shuffled, report])
 
   const { devices, session, chosen } = connect
   const guest = session && !session.isHost ? session : null

@@ -32,7 +32,8 @@ import {
 import { useDispatch } from 'react-redux'
 import { makeStyles } from '@material-ui/core/styles'
 import FavoriteBorderIcon from '@material-ui/icons/FavoriteBorder'
-import { setTrack } from '../actions'
+import { playTracks, setTrack } from '../actions'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import { SongListActions } from './SongListActions'
 import { AlbumLinkField } from './AlbumLinkField'
 import { SongBulkActions, QualityInfo, useSelectedFields } from '../common'
@@ -130,16 +131,29 @@ const SongFilter = (props) => {
   )
 }
 
+// Pressing a song plays the list from there; the classic layout plays that song alone.
+const Songs = (props) => {
+  const dispatch = useDispatch()
+  const { data, ids } = props
+  return (
+    <SongDatagrid
+      {...props}
+      rowClick={(id, basePath, record) =>
+        dispatch(
+          getLayoutPreference() === 'classic'
+            ? setTrack(record)
+            : playTracks(data, ids, id),
+        )
+      }
+    />
+  )
+}
+
 const SongList = (props) => {
   const classes = useStyles()
-  const dispatch = useDispatch()
   const isXsmall = useMediaQuery((theme) => theme.breakpoints.down('xs'))
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'))
   useResourceRefresh('song')
-
-  const handleRowClick = (id, basePath, record) => {
-    dispatch(setTrack(record))
-  }
 
   const toggleableFields = useMemo(() => {
     return {
@@ -231,8 +245,7 @@ const SongList = (props) => {
         {isXsmall ? (
           <SongSimpleList />
         ) : (
-          <SongDatagrid
-            rowClick={handleRowClick}
+          <Songs
             contextAlwaysVisible={!isDesktop}
             classes={{ row: classes.row }}
           >
@@ -252,7 +265,7 @@ const SongList = (props) => {
                 )
               }
             />
-          </SongDatagrid>
+          </Songs>
         )}
       </List>
       <ExpandInfoDialog content={<SongInfo />} />

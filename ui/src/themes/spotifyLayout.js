@@ -1,3 +1,5 @@
+import { inkOn } from '../shell/coverColor'
+
 // The new layout's theme: warm near-black surfaces, one accent for actions and progress.
 // spotifyTokens is what the sign-in page still uses.
 const tokens = {
@@ -15,7 +17,7 @@ export const shellTokens = {
   ground: '#0e0d0c',
   card: '#181614',
   raised: '#262320',
-  hover: 'rgba(38,35,32,0.6)',
+  hover: '#322e2a',
   border: '#282522',
   input: '#48433d',
   text: '#f6f3ee',
@@ -23,19 +25,74 @@ export const shellTokens = {
   ink: '#141210',
 }
 
+// The accent is the admin's or the user's choice, so what sits on it cannot assume a light one.
+export const accentInk = (accent) =>
+  inkOn([1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16)))
+
 const font =
   '"Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+
+const phone = '@media (max-width:599.95px)'
+
+// Album, playlist and artist pages open on a flat field of the cover's colour, set by the shell.
+const headTitle = {
+  fontSize: 'clamp(28px, 4.2vw, 60px)',
+  fontWeight: 700,
+  lineHeight: 1.08,
+  letterSpacing: '-0.03em',
+  margin: '0 0 8px',
+}
+const headCover = { objectFit: 'cover', borderRadius: 8, boxShadow: 'none' }
+const pageHead = {
+  root: {
+    boxShadow: 'none',
+    borderRadius: 0,
+    minWidth: 0,
+    // Runs up behind the top bar.
+    marginTop: -64,
+    '@media (min-width:600px)': { padding: '88px 24px 28px', minWidth: 0 },
+    backgroundColor: 'var(--page)',
+    color: 'var(--page-ink)',
+    transition: 'background-color 240ms',
+    '& .MuiTypography-root, & a, & .MuiIconButton-root, & .MuiChip-root': {
+      color: 'inherit',
+    },
+    '& .MuiChip-root': { backgroundColor: 'transparent', height: 24 },
+    '& .MuiChip-label': { padding: '0 10px 0 0', fontWeight: 600 },
+    '& .MuiRating-root': { color: 'inherit' },
+    '& .MuiRating-iconEmpty': { color: 'inherit', opacity: 0.45 },
+    [phone]: { padding: '64px 16px 20px', minWidth: 0 },
+    '@media (max-width:959.95px)': { marginTop: -56 },
+  },
+  cardContents: {
+    alignItems: 'flex-end',
+    gap: 28,
+    [phone]: { flexDirection: 'column', alignItems: 'flex-start', gap: 16 },
+  },
+  coverParent: {
+    '@media (min-width:600px)': { height: 224, width: 224, minWidth: 224 },
+    '@media (min-width:1280px)': { height: 224, width: 224, minWidth: 224 },
+    [phone]: { height: 188, width: 188, minWidth: 188, alignSelf: 'center' },
+  },
+  details: { minWidth: 0 },
+  content: { padding: '0 !important', flex: 'none' },
+  recordName: headTitle,
+  recordArtist: { fontSize: 15, fontWeight: 600 },
+  recordMeta: { fontSize: 15 },
+  notes: { float: 'none', maxWidth: '75ch' },
+}
 
 const spotifyTheme = (accent) => ({
   themeName: 'Spotify',
   palette: {
     type: 'dark',
-    primary: { main: accent, contrastText: shellTokens.ink },
+    primary: { main: accent, contrastText: accentInk(accent) },
     secondary: { main: accent },
-    background: { default: shellTokens.ground, paper: shellTokens.card },
+    // Pages sit on a panel; menus, dialogs and cards are one step lighter.
+    background: { default: shellTokens.card, paper: shellTokens.raised },
     text: { primary: shellTokens.text, secondary: shellTokens.muted },
     divider: shellTokens.border,
-    action: { hover: shellTokens.hover, selected: shellTokens.raised },
+    action: { hover: shellTokens.raised, selected: shellTokens.hover },
   },
   shape: { borderRadius: 8 },
   typography: {
@@ -63,7 +120,7 @@ const spotifyTheme = (accent) => ({
     },
     MuiButton: {
       containedPrimary: {
-        color: shellTokens.ink,
+        color: accentInk(accent),
         fontWeight: 500,
         borderRadius: 999,
         boxShadow: 'none',
@@ -77,18 +134,20 @@ const spotifyTheme = (accent) => ({
     MuiTableRow: {
       root: {
         transition: 'background-color 120ms',
-        '&:hover': { backgroundColor: shellTokens.hover },
+        '&:hover': { backgroundColor: shellTokens.raised },
       },
       head: { '&:hover': { backgroundColor: 'transparent' } },
     },
     MuiTableCell: {
       root: {
         borderBottomColor: 'transparent',
+        boxSizing: 'border-box',
         padding: '4px 12px',
-        height: 40,
+        height: 48,
         '&:first-child': { borderRadius: '8px 0 0 8px' },
         '&:last-child': { borderRadius: '0 8px 8px 0' },
       },
+      sizeSmall: { padding: '4px 12px' },
       body: { fontSize: 14, color: shellTokens.muted },
       head: {
         color: shellTokens.muted,
@@ -98,42 +157,73 @@ const spotifyTheme = (accent) => ({
       },
     },
     MuiCard: { root: { backgroundColor: 'transparent' } },
-    NDAlbumDetails: {
-      root: {
-        boxShadow: 'none',
-        padding: '24px 32px 8px',
-        '@media (max-width:599.95px)': { padding: '16px' },
+    NDAlbumDetails: { ...pageHead, cover: headCover },
+    NDPlaylistDetails: {
+      ...pageHead,
+      cover: headCover,
+      title: headTitle,
+      stats: { margin: 0, fontSize: 15 },
+    },
+    NDDesktopArtistDetails: {
+      root: { ...pageHead.root, display: 'block' },
+      artistDetail: {
+        padding: 0,
+        minHeight: 0,
+        gap: 28,
+        alignItems: 'flex-end',
+        overflow: 'visible',
+        color: 'inherit',
       },
-      cardContents: { alignItems: 'center', gap: 20, flexWrap: 'wrap' },
-      coverParent: {
-        '@media (max-width:599.95px)': {
-          height: 160,
-          width: 160,
-          minWidth: 160,
+      artistImage: {
+        width: 208,
+        minWidth: 208,
+        height: 208,
+        minHeight: 208,
+        maxHeight: 208,
+        borderRadius: '50%',
+      },
+      cover: { width: 208, height: 208, borderRadius: '50%' },
+      content: { padding: '0 !important' },
+      artistName: headTitle,
+      details: { justifyContent: 'flex-end', minWidth: 0 },
+      biography: {
+        float: 'none',
+        minHeight: 0,
+        maxWidth: '75ch',
+        // Without one it still keeps room for three lines.
+        '&:has(p:empty), &:has(p > span:empty), &:has(p > span > span:empty)': {
+          display: 'none',
         },
-        '@media (min-width:600px)': { height: 232, width: 232, minWidth: 232 },
-        '@media (min-width:1280px)': { height: 232, width: 232, minWidth: 232 },
       },
-      cover: {
-        objectFit: 'cover',
-        borderRadius: 4,
-        boxShadow: 'none',
+      button: { marginLeft: 0, marginTop: 8 },
+    },
+    NDArtistShow: {
+      actions: { padding: 0, justifyContent: 'flex-start !important' },
+      actionsContainer: {
+        padding: '16px 24px 8px',
+        paddingLeft: 24,
+        [phone]: { padding: '16px 16px 8px' },
       },
-      content: { paddingBottom: 0 },
-      recordName: {
-        fontSize: 28,
-        fontWeight: 600,
-        lineHeight: '34px',
-        letterSpacing: '-0.02em',
-        margin: 0,
+    },
+    NDMobileArtistDetails: {
+      root: { ...pageHead.root, background: 'var(--page) !important' },
+      bgContainer: {
+        height: 'auto',
+        width: 'auto',
+        gap: 16,
+        alignItems: 'center',
+        background: 'none',
+        backdropFilter: 'none',
       },
-      recordArtist: {
-        fontSize: 14,
-        fontWeight: 500,
-        color: shellTokens.muted,
-        '& a': { color: 'inherit' },
-      },
-      recordMeta: { color: shellTokens.muted, fontSize: 13 },
+      artistImage: { margin: 0, maxHeight: 'none', height: '7rem' },
+      cover: { width: '7rem', borderRadius: '50%', boxShadow: 'none' },
+      details: { margin: 0, minWidth: 0, flex: 1 },
+      artistName: headTitle,
+      biography: { margin: '16px 16px 0', '& p': { width: 'auto' } },
+    },
+    RaBulkActionsToolbar: {
+      toolbar: { backgroundColor: shellTokens.hover, borderRadius: 8 },
+      collapsed: { padding: '0 !important' },
     },
     MuiChip: { root: { backgroundColor: shellTokens.raised } },
     RaLayout: {

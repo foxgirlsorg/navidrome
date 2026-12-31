@@ -1,116 +1,99 @@
-import React, { useEffect, useState } from 'react'
-import { useDataProvider, useTranslate } from 'react-admin'
+import React from 'react'
+import { useTranslate } from 'react-admin'
 import { makeStyles } from '@material-ui/core/styles'
+import { useScrollRestoration } from '../common'
 import AlbumShelf from './AlbumShelf'
+import { pageStyles } from './pageStyles'
+import Section from './Section'
+import SpineShelf from './SpineShelf'
+import { Tile, TileGrid } from './Tile'
+import { usePlay } from './usePlay'
+import { useRecords } from './useRecords'
+
+const useStyles = makeStyles(pageStyles)
 
 // Sort and filter values mirror the album lists in ../album/albumLists.jsx,
 // so each shelf shows exactly what its matching list route shows.
-const shelfConfigs = [
-  {
-    key: 'recentlyAdded',
-    title: 'resources.album.lists.recentlyAdded',
-    fallback: 'Recently Added',
-    sort: { field: 'recently_added', order: 'DESC' },
-    filter: {},
-  },
-  {
-    key: 'recentlyPlayed',
-    title: 'resources.album.lists.recentlyPlayed',
-    fallback: 'Recently Played',
+const lists = {
+  recentlyPlayed: {
     sort: { field: 'play_date', order: 'DESC' },
     filter: { recently_played: true },
+    perPage: 15,
   },
-  {
-    key: 'mostPlayed',
-    title: 'resources.album.lists.mostPlayed',
-    fallback: 'Most Played',
+  recentlyAdded: {
+    sort: { field: 'recently_added', order: 'DESC' },
+    perPage: 15,
+  },
+  mostPlayed: {
     sort: { field: 'play_count', order: 'DESC' },
     filter: { recently_played: true },
+    perPage: 12,
   },
-  {
-    key: 'random',
-    title: 'resources.album.lists.random',
-    fallback: 'Random',
-    sort: { field: 'random', order: 'ASC' },
-    filter: {},
-  },
-]
-
-const useStyles = makeStyles((theme) => ({
-  root: {
-    paddingTop: 0,
-    paddingBottom: theme.spacing(3),
-  },
-  heading: {
-    margin: `0 20px 20px`,
-    fontSize: 28,
-    lineHeight: '34px',
-    fontWeight: 600,
-    letterSpacing: '-0.02em',
-    color: theme.palette.text.primary,
-  },
-  empty: {
-    margin: `${theme.spacing(6)}px ${theme.spacing(3)}px`,
-    fontSize: 16,
-    color: theme.palette.text.secondary,
-  },
-}))
+  random: { sort: { field: 'random', order: 'ASC' }, perPage: 12 },
+}
+const recentPlaylists = {
+  sort: { field: 'updated_at', order: 'DESC' },
+  perPage: 8,
+}
 
 const Home = () => {
   const classes = useStyles()
   const translate = useTranslate()
-  const dataProvider = useDataProvider()
-  // null while loading; otherwise one album array per shelf, in shelfConfigs order.
-  const [results, setResults] = useState(null)
+  const play = usePlay()
+  const played = useRecords('album', lists.recentlyPlayed).data
+  const added = useRecords('album', lists.recentlyAdded).data
+  const most = useRecords('album', lists.mostPlayed).data
+  const random = useRecords('album', lists.random).data
+  const playlists = useRecords('playlist', recentPlaylists).data
+  useScrollRestoration(!!added)
+  const title = (key) => translate(`resources.album.lists.${key}`)
 
-  useEffect(() => {
-    let active = true
-    Promise.all(
-      shelfConfigs.map((shelf) =>
-        dataProvider
-          .getList('album', {
-            pagination: { page: 1, perPage: 12 },
-            sort: shelf.sort,
-            filter: shelf.filter,
-          })
-          .then((response) => response?.data || [])
-          // A failing shelf is hidden rather than failing the whole page.
-          .catch(() => []),
-      ),
-    ).then((all) => {
-      if (active) setResults(all)
-    })
-    return () => {
-      active = false
-    }
-  }, [dataProvider])
+  if (added && !added.length) {
+    return (
+      <div className={classes.page}>
+        <h1 className={classes.heading}>{translate('shell.homeTitle')}</h1>
+        <p className={classes.empty}>{translate('shell.emptyLibrary')}</p>
+      </div>
+    )
+  }
 
-  const allEmpty =
-    results !== null && results.every((albums) => albums.length === 0)
-
-  const featured = results?.findIndex((albums) => albums.length > 0)
-
+  // Nothing played yet: the shelf starts with what is new.
+  const fresh = played && !played.length
   return (
-    <div className={classes.root}>
+    <div className={classes.page}>
       <h1 className={classes.heading}>
-        {translate('shell.home', { _: 'Home' })}
+        {translate(fresh ? 'shell.newOnShelf' : 'shell.backOnShelf')}
       </h1>
-      {shelfConfigs.map((shelf, index) => (
-        <AlbumShelf
-          key={shelf.key}
-          title={translate(shelf.title, { _: shelf.fallback })}
-          to={`/album/${shelf.key}`}
-          albums={results === null ? undefined : results[index]}
-          featured={index === featured}
-        />
-      ))}
-      {allEmpty && (
-        <p className={classes.empty}>
-          {translate('shell.home.empty', {
-            _: 'Your library is empty. Add music and run a scan.',
-          })}
-        </p>
+      <SpineShelf albums={fresh ? added : played} />
+      {!!playlists?.length && (
+        <Section title={translate('shell.jumpBackIn')} to="/playlist">
+          <TileGrid>
+            {playlists.map((p) => (
+              <Tile
+                key={p.id}
+                record={p}
+                to={`/playlist/${p.id}/show`}
+                name={p.name}
+                sub={translate('shell.songs', { smart_count: p.songCount })}
+                onPlay={() => play.all('playlist', p.id)}
+              />
+            ))}
+          </TileGrid>
+        </Section>
       )}
+      {!fresh && (
+        <AlbumShelf
+          title={title('recentlyAdded')}
+          to="/album/recentlyAdded"
+          albums={added}
+        />
+      )}
+      <AlbumShelf
+        title={title('mostPlayed')}
+        to="/album/mostPlayed"
+        albums={most}
+      />
+      <AlbumShelf title={title('random')} to="/album/random" albums={random} />
     </div>
   )
 }

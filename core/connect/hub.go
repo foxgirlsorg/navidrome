@@ -36,6 +36,9 @@ type State struct {
 	Blocked  bool     `json:"blocked,omitempty"`
 	Queue    []string `json:"queue,omitempty"`
 	Index    int      `json:"index"`
+	// Shuffle and Repeat are missing when the device cannot be told to change them.
+	Shuffle *bool  `json:"shuffle,omitempty"`
+	Repeat  string `json:"repeat,omitempty"`
 }
 
 type Command struct {
@@ -45,6 +48,8 @@ type Command struct {
 	Index    int      `json:"index,omitempty"`
 	Queue    []string `json:"queue,omitempty"`
 	Playing  bool     `json:"playing,omitempty"`
+	Shuffle  bool     `json:"shuffle,omitempty"`
+	Repeat   string   `json:"repeat,omitempty"`
 }
 
 type Device struct {

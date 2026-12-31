@@ -8,6 +8,7 @@ import {
   makeStyles,
 } from '@material-ui/core/styles'
 import FavoriteIcon from '@material-ui/icons/Favorite'
+import { useSleepTimer } from './useSleepTimer'
 import { useToggleLove } from '../common'
 import config from '../config'
 import { getShellAccent } from '../layout/layoutPreference'
@@ -17,17 +18,24 @@ import subsonic from '../subsonic'
 import Bar from './Bar'
 import FullScreen from './FullScreen'
 import Lyrics from './Lyrics'
-import { cycleRepeat, repeatOf, toggleShuffle } from './modes'
+import { setShuffle } from '../actions'
+import { cycleRepeat, repeatOf } from './modes'
 import SidePanel from './SidePanel'
+import SleepTimer from './SleepTimer'
 import { toGain, toPosition } from './volume'
 
-const useStyles = makeStyles({
+const useStyles = makeStyles((theme) => ({
   '@global': {
     // The old player stays as the engine, out of sight.
-    '.react-jinke-music-player-main .music-player-panel, .react-jinke-music-player-main .audio-lists-panel, .react-jinke-music-player-main .music-player-lyric':
+    '.react-jinke-music-player-main .music-player-panel, .react-jinke-music-player-main .audio-lists-panel, .react-jinke-music-player-main .music-player-lyric, .react-jinke-music-player-mobile, .react-jinke-music-player-main .react-jinke-music-player, .react-jinke-music-player-main .music-player':
       { display: 'none !important' },
   },
-})
+  tool: {
+    padding: 6,
+    color: theme.palette.text.secondary,
+    '&[aria-pressed="true"]': { color: theme.palette.primary.main },
+  },
+}))
 
 const useTick = (ms) => {
   const [, set] = useState(0)
@@ -62,7 +70,7 @@ const Heart = ({ id }) => {
 
 // `playerRef` is the old player, asked to change the queue it owns.
 const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
-  useStyles()
+  const classes = useStyles()
   useTick(250)
   const dispatch = useDispatch()
   const player = useSelector((s) => s.player)
@@ -87,6 +95,7 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
   const current = player.current?.uuid
     ? player.current
     : player.queue[Math.max(0, player.savedPlayIndex || 0)]
+  useSleepTimer(audio, current?.duration)
   if (!audio || !current) return null
 
   const song = current.song || {}
@@ -102,8 +111,8 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
     onToggle: () => audio.togglePlay(),
     onPrev: () => audio.playPrev(),
     onNext: () => audio.playNext(),
-    shuffle: player.mode === 'shufflePlay',
-    onShuffle: () => dispatch(toggleShuffle(player.mode)),
+    shuffle: !!player.shuffled,
+    onShuffle: () => dispatch(setShuffle(!player.shuffled)),
     repeat: repeatOf(player.mode),
     onRepeat: () => dispatch(cycleRepeat(player.mode)),
   }
@@ -118,6 +127,9 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
   )
   const title = current.name || song.title
   const artist = current.singer || song.artist
+  const at = player.queue.findIndex((item) => item.uuid === current.uuid)
+  const next = player.queue[at + 1]?.name
+  const heart = id && <Heart key={id} id={id} />
 
   return (
     <>
@@ -128,7 +140,8 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
         titleTo={song.albumId && `/album/${song.albumId}/show`}
         artist={artist}
         artistTo={song.artistId && `/artist/${song.artistId}/show`}
-        heart={id && <Heart id={id} />}
+        heart={heart}
+        timer={<SleepTimer className={classes.tool} />}
         position={position}
         duration={duration}
         onSeek={seek}
@@ -149,6 +162,11 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
           }
           title={title}
           artist={artist}
+          album={song.album}
+          albumTo={song.albumId && `/album/${song.albumId}/show`}
+          next={next}
+          heart={heart}
+          timer={<SleepTimer />}
           lyrics={lyrics(true)}
           progress={{ position, duration, onSeek: seek }}
           transport={transport}

@@ -19,6 +19,8 @@ const initialState = {
   barVisible: false,
   side: null,
   fullscreen: false,
+  // The sleep timer: { at: time } or { end: true } for the end of the song.
+  sleep: null,
 }
 
 export const connectReducer = (state = initialState, action) => {

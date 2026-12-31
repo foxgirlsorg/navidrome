@@ -4,6 +4,8 @@ import PropTypes from 'prop-types'
 import { useSelector } from 'react-redux'
 import { FunctionField } from 'react-admin'
 import { useTheme } from '@material-ui/core/styles'
+import EqualizerIcon from '@material-ui/icons/Equalizer'
+import { getLayoutPreference } from '../layout/layoutPreference'
 import PlayingLight from '../icons/playing-light.gif'
 import PlayingDark from '../icons/playing-dark.gif'
 import PausedLight from '../icons/paused-light.png'
@@ -18,6 +20,7 @@ const useStyles = makeStyles({
     marginTop: '-7px',
     paddingRight: '3px',
   },
+  bars: { verticalAlign: 'text-top', marginRight: 6 },
   text: {
     verticalAlign: 'text-top',
   },
@@ -55,6 +58,15 @@ export const SongTitleField = ({ showTrackNumbers, ...props }) => {
   }
 
   const Icon = () => {
+    if (getLayoutPreference() !== 'classic') {
+      return (
+        <EqualizerIcon
+          fontSize="small"
+          className={classes.bars}
+          titleAccess={paused ? 'paused' : 'playing'}
+        />
+      )
+    }
     let icon
     if (paused) {
       icon = theme.palette.type === 'light' ? PausedLight : PausedDark

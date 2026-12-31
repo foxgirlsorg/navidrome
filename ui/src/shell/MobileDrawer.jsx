@@ -1,12 +1,16 @@
 import React from 'react'
 import { Drawer } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
+import { shellTokens } from '../themes/spotifyLayout'
 
 const useStyles = makeStyles((theme) => ({
   paper: {
-    width: 288,
-    maxWidth: '86vw',
-    backgroundColor: theme.palette.background.paper,
+    width: 340,
+    maxWidth: '88vw',
+    boxSizing: 'border-box',
+    paddingBottom: 'env(safe-area-inset-bottom)',
+    fontFamily: theme.typography.fontFamily,
+    backgroundColor: shellTokens.card,
     backgroundImage: 'none',
   },
 }))
