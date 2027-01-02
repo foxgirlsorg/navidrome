@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNotify, useTranslate } from 'react-admin'
 import { Button, IconButton, Slider, Typography } from '@material-ui/core'
@@ -15,7 +15,7 @@ import { positionNow } from './logic'
 import { connectUi } from './reducer'
 import Bar from '../playerbar/Bar'
 import Lyrics from '../playerbar/Lyrics'
-import SidePanel from '../playerbar/SidePanel'
+import SidePanel, { RemoteQueue } from '../playerbar/SidePanel'
 import FullScreen from '../playerbar/FullScreen'
 import { nextRepeat } from '../playerbar/modes'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
@@ -82,6 +82,23 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
       notify('connect.unreachable', 'warning'),
     )
   const canControl = !!remote || session.guestControl
+  // Behind a ref, so the memoized queue does not redraw with every tick.
+  const jumpRef = useRef()
+  jumpRef.current = (index) =>
+    send(
+      state.jump
+        ? { action: 'jump', index, songId: state.queue[index] }
+        : {
+            action: 'transfer',
+            queue: state.queue,
+            index,
+            position: 0,
+            playing: true,
+            shuffle: state.shuffle,
+            repeat: state.repeat,
+          },
+    )
+  const onJump = useCallback((index) => jumpRef.current(index), [])
   const position = drag ?? positionNow(state, age, receivedAt, now)
   const playerBar = usePlayerBar()
   const { side, fullscreen } = useSelector((s) => s.connect)
@@ -106,6 +123,8 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             send({ action: 'repeat', repeat: nextRepeat(state.repeat) }),
         }),
     }
+    // A session guest is never told the host's queue.
+    const hasQueue = !!remote && state?.queue?.length > 0
     const title = state?.title || translate('connect.waiting')
     const cover = (size) =>
       state?.songId &&
@@ -127,7 +146,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           title={title}
           artist={state?.artist}
           where={where}
-          noQueue
+          noQueue={!hasQueue}
           position={position}
           duration={state?.duration || 0}
           onSeek={seek}
@@ -145,13 +164,27 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             )
           }
         />
-        {side && <SidePanel lyrics={lyrics(false)} />}
+        {side && (
+          <SidePanel
+            lyrics={lyrics(false)}
+            queue={
+              hasQueue && (
+                <RemoteQueue
+                  key={remote.id}
+                  queue={state.queue}
+                  index={state.index || 0}
+                  onJump={onJump}
+                />
+              )
+            }
+          />
+        )}
         {fullscreen && (
           <FullScreen
             cover={cover(800)}
             title={title}
             artist={state?.artist}
-            noQueue
+            noQueue={!hasQueue}
             lyrics={lyrics(true)}
             progress={{
               position,

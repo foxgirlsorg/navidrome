@@ -1,6 +1,6 @@
-import React, { memo, useRef } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useTranslate } from 'react-admin'
+import { useDataProvider, useTranslate } from 'react-admin'
 import clsx from 'clsx'
 import { Button, ButtonBase, IconButton } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
@@ -15,6 +15,7 @@ import {
   RepeatOneIcon,
   ShuffleIcon,
 } from '../shell/icons'
+import subsonic from '../subsonic'
 import { shellTokens } from '../themes/spotifyLayout'
 import { BAR_HEIGHT } from './Bar'
 import { clock } from './lines'
@@ -123,7 +124,39 @@ const useStyles = makeStyles((theme) => ({
   foot: { padding: '8px 0 16px' },
 }))
 
-const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
+const QueueRow = ({
+  classes,
+  cover,
+  title,
+  artist,
+  duration,
+  current,
+  onClick,
+}) => (
+  <ButtonBase className={classes.play} onClick={onClick}>
+    <img className={classes.cover} src={cover} alt="" loading="lazy" />
+    <span className={classes.text}>
+      <span
+        className={clsx(
+          classes.line,
+          classes.title,
+          current && classes.current,
+        )}
+      >
+        {title}
+      </span>
+      <span className={clsx(classes.line, classes.dim)}>{artist}</span>
+    </span>
+    {current ? (
+      <EqualizerIcon fontSize="small" className={classes.current} />
+    ) : (
+      <span className={classes.dim}>{duration ? clock(duration) : ''}</span>
+    )}
+  </ButtonBase>
+)
+
+export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
+  const classes = useStyles()
   const translate = useTranslate()
   const dispatch = useDispatch()
   const queue = useSelector((s) => s.player.queue)
@@ -192,35 +225,15 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
               dragged.current = null
             }}
           >
-            <ButtonBase className={classes.play} onClick={() => onJump(i)}>
-              <img
-                className={classes.cover}
-                src={item.cover}
-                alt=""
-                loading="lazy"
-              />
-              <span className={classes.text}>
-                <span
-                  className={clsx(
-                    classes.line,
-                    classes.title,
-                    current && classes.current,
-                  )}
-                >
-                  {item.name}
-                </span>
-                <span className={clsx(classes.line, classes.dim)}>
-                  {item.singer}
-                </span>
-              </span>
-              {current ? (
-                <EqualizerIcon fontSize="small" className={classes.current} />
-              ) : (
-                <span className={classes.dim}>
-                  {item.duration ? clock(item.duration) : ''}
-                </span>
-              )}
-            </ButtonBase>
+            <QueueRow
+              classes={classes}
+              cover={item.cover}
+              title={item.name}
+              artist={item.singer}
+              duration={item.duration}
+              current={current}
+              onClick={() => onJump(i)}
+            />
             <IconButton
               className={classes.remove}
               aria-label={translate('ra.action.remove')}
@@ -241,7 +254,68 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
     </div>
   )
 })
-Queue.displayName = 'Queue'
+LocalQueue.displayName = 'LocalQueue'
+
+// Another device's queue, to look at and pick from. It is reported as ids only.
+export const RemoteQueue = memo(({ queue, index, onJump }) => {
+  const classes = useStyles()
+  const translate = useTranslate()
+  const dataProvider = useDataProvider()
+  const [songs, setSongs] = useState({})
+  // Every report brings a new array, mostly with the same ids.
+  const key = queue.join()
+
+  useEffect(() => {
+    let stale = false
+    const ids = [...new Set(key.split(','))]
+    dataProvider
+      .getMany('song', { ids })
+      .then(({ data }) => {
+        if (stale) return
+        const found = new Map(data.map((s) => [s.id, s]))
+        // null marks a song that did not come back.
+        setSongs(
+          Object.fromEntries(ids.map((id) => [id, found.get(id) || null])),
+        )
+      })
+      .catch(() => {}) // The rows stay blank but can still be picked.
+    return () => {
+      stale = true
+    }
+  }, [key, dataProvider])
+
+  return (
+    <div className={classes.list}>
+      {queue.map((id, i) => {
+        const song = songs[id]
+        return (
+          // The same song can be queued twice.
+          <div key={`${i}-${id}`} className={classes.row}>
+            <QueueRow
+              classes={classes}
+              cover={
+                song
+                  ? subsonic.getCoverArtUrl(
+                      { id, updatedAt: song.updatedAt, album: song.album },
+                      300,
+                    )
+                  : undefined
+              }
+              title={
+                song === null ? translate('connect.unavailable') : song?.title
+              }
+              artist={song?.artist}
+              duration={song?.duration}
+              current={i === index}
+              onClick={() => onJump(i)}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+})
+RemoteQueue.displayName = 'RemoteQueue'
 
 // The docked panel: the queue and the lyrics as two tabs.
 const SidePanel = ({ lyrics, queue }) => {
@@ -274,7 +348,7 @@ const SidePanel = ({ lyrics, queue }) => {
         </IconButton>
       </div>
       <div className={classes.body}>
-        {show === 'queue' ? <Queue classes={classes} {...queue} /> : lyrics}
+        {show === 'queue' ? queue : lyrics}
       </div>
     </aside>
   )

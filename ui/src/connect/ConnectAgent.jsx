@@ -2,12 +2,18 @@ import React, { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useDataProvider, useNotify } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
-import { playTracks, setShuffle } from '../actions'
+import { setShuffle } from '../actions'
 import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
 import { deviceId, eventsUrl, sendCommand, sendState } from './client'
-import { positionNow, queueWindow, remoteDevice } from './logic'
+import {
+  jumpTarget,
+  positionNow,
+  queueWindow,
+  remoteDevice,
+  transferAction,
+} from './logic'
 import { connectSnapshot, connectUi } from './reducer'
 import ConnectPanel from './ConnectPanel'
 import RemoteBar from './RemoteBar'
@@ -16,6 +22,12 @@ import { toGain, toPosition } from '../playerbar/volume'
 
 const REPORT_MS = 10000
 const DRIFT_S = 2
+
+// The classic layout has no shuffle or repeat buttons to report or hand over.
+const modesOf = (player) =>
+  getLayoutPreference() === 'classic'
+    ? {}
+    : { shuffle: !!player.shuffled, repeat: repeatOf(player.mode) }
 
 const ConnectAgent = ({ audioInstance }) => {
   const dispatch = useDispatch()
@@ -30,6 +42,8 @@ const ConnectAgent = ({ audioInstance }) => {
   const blocked = useRef(false)
   // A song being loaded for another device or session, to seek once it runs.
   const pending = useRef(null)
+  // The current item of the last reported queue, which a "jump" index counts from.
+  const reported = useRef(null)
   // A source to pause once the target of a transfer plays.
   const handover = useRef(null)
 
@@ -38,6 +52,7 @@ const ConnectAgent = ({ audioInstance }) => {
     const player = store.getState().player
     const current = player.current || {}
     const song = current.isRadio ? undefined : current.song
+    if (song) reported.current = current.uuid
     sendState({
       ...(song && {
         songId: current.trackId,
@@ -51,10 +66,8 @@ const ConnectAgent = ({ audioInstance }) => {
       volume: toPosition(audio?.volume ?? 1),
       playing: !!song && !!audio && !audio.paused,
       blocked: blocked.current,
-      ...(getLayoutPreference() !== 'classic' && {
-        shuffle: !!player.shuffled,
-        repeat: repeatOf(player.mode),
-      }),
+      jump: true,
+      ...modesOf(player),
     }).catch(() => {}) // The stream may not be up yet; the next report follows.
   }, [store])
 
@@ -68,8 +81,9 @@ const ConnectAgent = ({ audioInstance }) => {
   }, [notify, report])
 
   const load = useCallback(
-    async ({ queue, index, position, playing: play }) => {
-      const id = queue?.[index]
+    async (command) => {
+      const { queue, index, position, playing: play, repeat } = command
+      const id = queue?.[index || 0]
       if (!id) return
       // The items playing now, to tell them from the reloaded ones.
       const before = new Set(store.getState().player.queue.map((i) => i.uuid))
@@ -78,8 +92,14 @@ const ConnectAgent = ({ audioInstance }) => {
       try {
         const { data } = await dataProvider.getMany('song', { ids: queue })
         const songs = Object.fromEntries(data.map((s) => [s.id, s]))
-        if (!songs[id]) throw new Error('unavailable')
-        dispatch({ ...playTracks(songs, queue, id), keepAll: true })
+        const action = transferAction(
+          songs,
+          command,
+          store.getState().player.shuffled,
+        )
+        if (!action.data[id]) throw new Error('unavailable')
+        if (repeat) dispatch(setRepeat(repeat))
+        dispatch(action)
         next.loadedAt = Date.now()
       } catch (e) {
         pending.current = null
@@ -97,8 +117,11 @@ const ConnectAgent = ({ audioInstance }) => {
       const current = store.getState().player.current
       // Seeking before the new item runs would be undone by its load. Where the
       // browser refuses to start it, give up waiting for that after a while.
-      const started =
-        current?.uuid && !p.before.has(current.uuid) && current.trackId === p.id
+      const started = p.uuid
+        ? current?.uuid === p.uuid
+        : current?.uuid &&
+          !p.before.has(current.uuid) &&
+          current.trackId === p.id
       const stuck = p.loadedAt && Date.now() - p.loadedAt > 4000
       const ready = (started || stuck) && audio.readyState > 0
       const late = Date.now() > p.until
@@ -113,6 +136,31 @@ const ConnectAgent = ({ audioInstance }) => {
     return () => clearInterval(timer)
   }, [store, start])
 
+  // Plays another song of the queue in place.
+  const jump = useCallback(
+    ({ index, songId }) => {
+      const player = store.getState().player
+      const at = jumpTarget(player.queue, reported.current, index, songId)
+      if (at < 0) return
+      const item = player.queue[at]
+      const loaded =
+        player.current?.uuid || player.queue[player.savedPlayIndex]?.uuid
+      pending.current = null
+      // The old player ignores an index it is already on.
+      if (item.uuid === loaded) return start()
+      // Start it through `start` if the browser refuses, to report that.
+      pending.current = {
+        uuid: item.uuid,
+        position: 0,
+        play: true,
+        loadedAt: Date.now(),
+        until: Date.now() + 15000,
+      }
+      audioRef.current.playByIndex(at)
+    },
+    [start, store],
+  )
+
   const run = useCallback(
     (cmd) => {
       const audio = audioRef.current
@@ -120,14 +168,15 @@ const ConnectAgent = ({ audioInstance }) => {
       if (cmd.action === 'shuffle') return dispatch(setShuffle(!!cmd.shuffle))
       if (cmd.action === 'repeat') return dispatch(setRepeat(cmd.repeat))
       if (!audio) return
-      if (cmd.action === 'play') start()
+      if (cmd.action === 'jump') jump(cmd)
+      else if (cmd.action === 'play') start()
       else if (cmd.action === 'pause') audio.pause()
       else if (cmd.action === 'next') audio.playNext()
       else if (cmd.action === 'prev') audio.playPrev()
       else if (cmd.action === 'seek') audio.currentTime = cmd.position || 0
       else if (cmd.action === 'volume') audio.volume = toGain(cmd.volume || 0)
     },
-    [dispatch, load, start],
+    [dispatch, jump, load, start],
   )
   const runRef = useRef(run)
   runRef.current = run
@@ -285,13 +334,16 @@ const ConnectAgent = ({ audioInstance }) => {
         const s = remote.state
         from = {
           queue: s.queue,
-          index: s.index,
+          index: s.index || 0,
+          shuffle: s.shuffle,
+          repeat: s.repeat,
           playing: s.playing,
           position: positionNow(s, remote.age, connect.receivedAt, Date.now()),
         }
       } else if (player.current?.uuid && !player.current.isRadio) {
         from = {
           ...queueWindow(player.queue, player.current.uuid),
+          ...modesOf(player),
           playing: !!audio && !audio.paused,
           position: audio?.currentTime || 0,
         }

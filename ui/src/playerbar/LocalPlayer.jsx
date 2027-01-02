@@ -20,7 +20,7 @@ import FullScreen from './FullScreen'
 import Lyrics from './Lyrics'
 import { setShuffle } from '../actions'
 import { cycleRepeat, repeatOf } from './modes'
-import SidePanel from './SidePanel'
+import SidePanel, { LocalQueue } from './SidePanel'
 import SleepTimer from './SleepTimer'
 import { toGain, toPosition } from './volume'
 
@@ -152,7 +152,12 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
           audio.volume = toGain(v)
         }}
       />
-      {side && <SidePanel lyrics={lyrics(false)} queue={queueActions} />}
+      {side && (
+        <SidePanel
+          lyrics={lyrics(false)}
+          queue={<LocalQueue {...queueActions} />}
+        />
+      )}
       {fullscreen && (
         <FullScreen
           cover={

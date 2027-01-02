@@ -1,8 +1,10 @@
 import {
   deviceName,
+  jumpTarget,
   positionNow,
   queueWindow,
   remoteDevice,
+  transferAction,
   QUEUE_LIMIT,
 } from './logic'
 
@@ -30,6 +32,41 @@ describe('connect logic', () => {
     expect(cut.queue).toHaveLength(QUEUE_LIMIT)
     expect(cut.queue[cut.index]).toBe('t650')
     expect(cut.queue).not.toContain('t0')
+  })
+
+  it('finds a jumped-to song past radios and the window offset', () => {
+    const queue = Array.from({ length: 700 }, (_, i) => ({
+      uuid: `u${i}`,
+      trackId: `t${i}`,
+      isRadio: i === 0,
+    }))
+    const cut = queueWindow(queue, 'u650')
+    const at = jumpTarget(queue, 'u650', cut.index, cut.queue[cut.index])
+    expect(at).toBe(650)
+  })
+
+  it('jumps to the nearest copy of a song when the queue changed', () => {
+    const queue = ['a', 'b', 'c', 'a', 'd'].map((trackId, i) => ({
+      uuid: `u${i}`,
+      trackId,
+    }))
+    expect(jumpTarget(queue, 'u0', 3, 'a')).toBe(3)
+    expect(jumpTarget(queue, 'u0', 4, 'a')).toBe(3)
+    expect(jumpTarget(queue, 'u0', 1, 'a')).toBe(0)
+    expect(jumpTarget(queue, 'u0', undefined, 'c')).toBe(2)
+    expect(jumpTarget(queue, 'u0', 1, 'gone')).toBe(-1)
+  })
+
+  it('takes the shuffle setting of a transfer, else keeps its own', () => {
+    const songs = { a: { id: 'a' }, b: { id: 'b' } }
+    const command = { queue: ['b', 'a'], index: 1 }
+    const load = (shuffle, own) =>
+      transferAction(songs, { ...command, shuffle }, own)
+    expect(load(true, false).id).toBe('a')
+    expect(load(true, false).unshuffled).toEqual(['b', 'a'])
+    expect(load(false, true).unshuffled).toBeUndefined()
+    expect(load(undefined, true).unshuffled).toEqual(['b', 'a'])
+    expect(load(undefined, false).unshuffled).toBeUndefined()
   })
 
   it('shows the playing device only while this one is quiet', () => {
