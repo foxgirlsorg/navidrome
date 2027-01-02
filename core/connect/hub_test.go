@@ -61,6 +61,13 @@ var _ = Describe("Hub", func() {
 		Expect(relayed(transfer)).To(MatchJSON(transfer))
 	})
 
+	It("relays smart shuffle and the endless queue being off", func() {
+		smart := `{"action":"shuffle","index":0,"shuffle":true,"smart":false}`
+		Expect(relayed(smart)).To(MatchJSON(smart))
+		endless := `{"action":"endless","index":0,"endless":false}`
+		Expect(relayed(endless)).To(MatchJSON(endless))
+	})
+
 	It("leaves shuffle out of a transfer that does not tell it", func() {
 		transfer := `{"action":"transfer","index":1,"queue":["s1","s2"]}`
 		Expect(relayed(transfer)).To(MatchJSON(transfer))

@@ -41,6 +41,8 @@ type State struct {
 	Repeat  string `json:"repeat,omitempty"`
 	// Smart tells whether smart shuffle is on. It is missing when the device does not offer it.
 	Smart *bool `json:"smart,omitempty"`
+	// Endless tells whether similar songs keep the queue going. It is missing when that cannot be changed.
+	Endless *bool `json:"endless,omitempty"`
 	// Jump is set by a device that takes the "jump" command; others need a transfer instead.
 	Jump bool `json:"jump,omitempty"`
 	// Edit is set by a device that takes the "add", "remove" and "move" commands.
@@ -67,6 +69,7 @@ type Command struct {
 	Shuffle *bool  `json:"shuffle,omitempty"`
 	Repeat  string `json:"repeat,omitempty"`
 	Smart   *bool  `json:"smart,omitempty"`
+	Endless *bool  `json:"endless,omitempty"`
 	// Entries and Source hand a whole queue to a device of version 2, which starts at Entry.
 	Entries []Entry `json:"entries,omitempty"`
 	Source  *Source `json:"source,omitempty"`
