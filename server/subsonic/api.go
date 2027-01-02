@@ -197,6 +197,7 @@ func (api *Router) routes() http.Handler {
 			h(r, "connectState", api.ConnectState)
 			h(r, "connectCommand", api.ConnectCommand)
 			h(r, "connectSession", api.ConnectSession)
+			h(r, "connectQueue", api.ConnectQueue)
 			h(r, "getBlockedArtists", api.GetBlockedArtists)
 			h(r, "setArtistBlocked", api.SetArtistBlocked)
 		})

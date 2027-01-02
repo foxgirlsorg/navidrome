@@ -29,7 +29,7 @@ func (api *Router) ConnectEvents(w http.ResponseWriter, r *http.Request) (*respo
 	}
 	user, _ := request.UserFrom(r.Context())
 	hub := connect.GetHub()
-	conn, done, err := hub.Connect(user.ID, user.UserName, deviceID, name, p.StringOr("kind", "web"))
+	conn, done, err := hub.Connect(user.ID, user.UserName, deviceID, name, p.StringOr("kind", "web"), p.IntOr("protocol", 1))
 	if err != nil {
 		return nil, connectError(err)
 	}
@@ -58,7 +58,10 @@ func (api *Router) ConnectEvents(w http.ResponseWriter, r *http.Request) (*respo
 		case <-r.Context().Done():
 			return nil, nil
 		case <-conn.Changed:
-			alive = send("devices", hub.Snapshot(user.ID, user.UserName, deviceID))
+			// Edits go first, or the snapshot would name a queue that the device does not have yet.
+			alive = sendEdits(conn, send) && send("devices", hub.Snapshot(user.ID, user.UserName, deviceID))
+		case edit := <-conn.Edits:
+			alive = send("queue", edit)
 		case cmd := <-conn.Commands:
 			alive = send("command", cmd)
 		case <-ticker.C:
@@ -66,6 +69,19 @@ func (api *Router) ConnectEvents(w http.ResponseWriter, r *http.Request) (*respo
 		}
 		if !alive {
 			return nil, nil
+		}
+	}
+}
+
+func sendEdits(conn *connect.Conn, send func(string, any) bool) bool {
+	for {
+		select {
+		case edit := <-conn.Edits:
+			if !send("queue", edit) {
+				return false
+			}
+		default:
+			return true
 		}
 	}
 }
@@ -88,7 +104,7 @@ func (api *Router) ConnectState(r *http.Request) (*responses.Subsonic, error) {
 	return newResponse(), nil
 }
 
-// ConnectCommand controls another of the user's devices, or the session host when target is "session".
+// ConnectCommand controls another of the user's devices, the main one when target is "active", or the session host when it is "session".
 func (api *Router) ConnectCommand(r *http.Request) (*responses.Subsonic, error) {
 	p := req.Params(r)
 	target, err := p.String("target")
@@ -128,13 +144,15 @@ func (api *Router) ConnectSession(r *http.Request) (*responses.Subsonic, error) 
 	case "create":
 		_, err = hub.CreateSession(user.ID, deviceID)
 	case "join":
-		err = hub.Join(user.ID, deviceID, p.StringOr("code", ""))
+		err = hub.Join(user.ID, deviceID, p.StringOr("code", ""), p.BoolOr("move", false))
 	case "leave":
 		hub.Leave(user.ID, deviceID)
 	case "invite":
 		err = hub.Invite(user.ID, deviceID, p.StringOr("username", ""))
 	case "guestControl":
 		err = hub.SetGuestControl(user.ID, deviceID, p.BoolOr("enabled", false))
+	case "guestQueue":
+		err = hub.SetGuestQueue(user.ID, deviceID, p.BoolOr("enabled", false))
 	default:
 		return nil, newError(responses.ErrorGeneric, "unknown action")
 	}
@@ -142,6 +160,55 @@ func (api *Router) ConnectSession(r *http.Request) (*responses.Subsonic, error) 
 		return nil, connectError(err)
 	}
 	return newResponse(), nil
+}
+
+// ConnectQueue returns the shared queue. The main device sends it here, whole as "queue" or changed as "edit".
+func (api *Router) ConnectQueue(r *http.Request) (*responses.Subsonic, error) {
+	p := req.Params(r)
+	user, _ := request.UserFrom(r.Context())
+	hub := connect.GetHub()
+	queue, edit := p.StringOr("queue", ""), p.StringOr("edit", "")
+	if queue != "" || edit != "" {
+		deviceID, err := p.String("deviceId")
+		if err != nil {
+			return nil, err
+		}
+		if queue != "" {
+			var q connect.Queue
+			if err := json.Unmarshal([]byte(queue), &q); err != nil {
+				return nil, newError(responses.ErrorGeneric, "invalid queue")
+			}
+			err = hub.SetQueue(user.ID, deviceID, q)
+		} else {
+			var e connect.QueueEdit
+			if err := json.Unmarshal([]byte(edit), &e); err != nil {
+				return nil, newError(responses.ErrorGeneric, "invalid edit")
+			}
+			err = hub.EditQueue(user.ID, deviceID, e)
+		}
+		if err != nil {
+			return nil, connectError(err)
+		}
+		return newResponse(), nil
+	}
+	active, q, err := hub.SharedQueue(user.ID)
+	if err != nil {
+		return nil, connectError(err)
+	}
+	res := &responses.ConnectQueue{DeviceId: active.DeviceID, Number: active.Number}
+	if q != nil {
+		res.Version = q.Version
+		if q.Source != nil {
+			res.Source = &responses.ConnectSource{Type: q.Source.Type, Id: q.Source.ID, Name: q.Source.Name}
+		}
+		res.Entries = make([]responses.ConnectEntry, len(q.Entries))
+		for i, e := range q.Entries {
+			res.Entries[i] = responses.ConnectEntry{Key: e.Key, Id: e.ID, Order: e.Order, Tag: e.Tag}
+		}
+	}
+	response := newResponse()
+	response.ConnectQueue = res
+	return response, nil
 }
 
 func connectError(err error) error {

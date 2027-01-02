@@ -61,6 +61,7 @@ type Subsonic struct {
 	// OpenSubsonic extensions
 	// This fork's own additions.
 	BlockedArtists         *BlockedArtists         `xml:"blockedArtists,omitempty" json:"blockedArtists,omitempty"`
+	ConnectQueue           *ConnectQueue           `xml:"connectQueue,omitempty" json:"connectQueue,omitempty"`
 	OpenSubsonicExtensions *OpenSubsonicExtensions `xml:"openSubsonicExtensions,omitempty"  json:"openSubsonicExtensions,omitempty"`
 	LyricsList             *LyricsList             `xml:"lyricsList,omitempty"              json:"lyricsList,omitempty"`
 	PlayQueueByIndex       *PlayQueueByIndex       `xml:"playQueueByIndex,omitempty" json:"playQueueByIndex,omitempty"`
@@ -702,4 +703,26 @@ type StreamDetails struct {
 
 type BlockedArtists struct {
 	Id []string `xml:"id" json:"id,omitempty"`
+}
+
+// ConnectQueue is the queue that the user's devices share. Version is 0 until the main device sent it.
+type ConnectQueue struct {
+	DeviceId string         `xml:"deviceId,attr"    json:"deviceId"`
+	Number   int64          `xml:"number,attr"      json:"number"`
+	Version  int64          `xml:"version,attr"     json:"version"`
+	Source   *ConnectSource `xml:"source,omitempty" json:"source,omitempty"`
+	Entries  []ConnectEntry `xml:"entry"            json:"entry"`
+}
+
+type ConnectSource struct {
+	Type string `xml:"type,attr"           json:"type"`
+	Id   string `xml:"id,attr"             json:"id"`
+	Name string `xml:"name,attr,omitempty" json:"name,omitempty"`
+}
+
+type ConnectEntry struct {
+	Key   string  `xml:"key,attr"           json:"key"`
+	Id    string  `xml:"id,attr"            json:"id"`
+	Order float64 `xml:"order,attr"         json:"order"`
+	Tag   string  `xml:"tag,attr,omitempty" json:"tag,omitempty"`
 }
