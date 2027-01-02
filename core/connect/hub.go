@@ -39,17 +39,23 @@ type State struct {
 	// Shuffle and Repeat are missing when the device cannot be told to change them.
 	Shuffle *bool  `json:"shuffle,omitempty"`
 	Repeat  string `json:"repeat,omitempty"`
+	// Jump is set by a device that takes the "jump" command; others need a transfer instead.
+	Jump bool `json:"jump,omitempty"`
 }
 
 type Command struct {
-	Action   string   `json:"action"`
-	Position float64  `json:"position,omitempty"`
-	Volume   float64  `json:"volume,omitempty"`
-	Index    int      `json:"index,omitempty"`
-	Queue    []string `json:"queue,omitempty"`
-	Playing  bool     `json:"playing,omitempty"`
-	Shuffle  bool     `json:"shuffle,omitempty"`
-	Repeat   string   `json:"repeat,omitempty"`
+	Action   string  `json:"action"`
+	Position float64 `json:"position,omitempty"`
+	Volume   float64 `json:"volume,omitempty"`
+	// Index is always sent: the web player does not read a missing one as the first song.
+	Index int `json:"index"`
+	// SongID lets a device find the song of a "jump" when its queue has changed since.
+	SongID  string   `json:"songId,omitempty"`
+	Queue   []string `json:"queue,omitempty"`
+	Playing bool     `json:"playing,omitempty"`
+	// Shuffle and Repeat are missing in a transfer from a device that does not tell them.
+	Shuffle *bool  `json:"shuffle,omitempty"`
+	Repeat  string `json:"repeat,omitempty"`
 }
 
 type Device struct {
@@ -145,7 +151,7 @@ func (h *Hub) Connect(userID, username, deviceID, name, kind string) (*Conn, fun
 	d.name, d.kind, d.username = name, kind, username
 	c := &Conn{Changed: make(chan struct{}, 1), Commands: make(chan Command, 16)}
 	d.conns = append(d.conns, c)
-	h.notify()
+	h.notify(userID)
 	return c, func() { h.disconnect(k, c) }, nil
 }
 
@@ -166,15 +172,27 @@ func (h *Hub) disconnect(k key, c *Conn) {
 		if h.devices[k] != d || len(d.conns) > 0 {
 			return
 		}
-		h.leave(k)
+		left := h.leave(k)
 		delete(h.devices, k)
-		h.notify()
+		h.notify(k.user, left...)
 	})
 }
 
-// notify wakes every stream; each one builds its own snapshot.
-func (h *Hub) notify() {
-	for _, d := range h.devices {
+// notify wakes the user's devices and everyone in or invited to the sessions.
+func (h *Hub) notify(userID string, sessions ...*session) {
+	h.wake(func(k key, d *device) bool {
+		return k.user == userID || slices.ContainsFunc(sessions, func(s *session) bool {
+			return s.members[k] || s.invited[strings.ToLower(d.username)]
+		})
+	})
+}
+
+// wake tells the matching devices' streams to send a new snapshot.
+func (h *Hub) wake(concerned func(key, *device) bool) {
+	for k, d := range h.devices {
+		if !concerned(k, d) {
+			continue
+		}
 		for _, c := range d.conns {
 			select {
 			case c.Changed <- struct{}{}:
@@ -246,19 +264,23 @@ func (h *Hub) SetState(userID, deviceID string, st State) error {
 		return ErrNotFound
 	}
 	d.state, d.stateAt = &st, time.Now()
+	var left []*session
 	// A session follows its host when they move playback to another of their devices.
 	for _, s := range h.sessions {
 		if s.host.user != userID || s.host == k || !st.Playing {
 			continue
 		}
 		if old := h.devices[s.host]; old == nil || old.state == nil || !old.state.Playing {
-			h.leave(k)
+			left = append(left, h.leave(k)...)
 			delete(s.members, s.host)
 			s.host = k
 			s.members[k] = true
 		}
 	}
-	h.notify()
+	h.notify(userID, left...)
+	if s := h.hosted(k); s != nil {
+		h.wake(func(o key, _ *device) bool { return o.user != userID && s.members[o] })
+	}
 	return nil
 }
 
@@ -302,10 +324,10 @@ func (h *Hub) CreateSession(userID, deviceID string) (string, error) {
 	if h.devices[k] == nil {
 		return "", ErrNotFound
 	}
-	h.leave(k)
+	left := h.leave(k)
 	s := &session{code: newCode(), host: k, guestControl: true, members: map[key]bool{k: true}, invited: map[string]bool{}}
 	h.sessions[s.code] = s
-	h.notify()
+	h.notify(userID, left...)
 	return s.code, nil
 }
 
@@ -320,28 +342,33 @@ func (h *Hub) Join(userID, deviceID, code string) error {
 	if s.members[k] {
 		return nil
 	}
-	h.leave(k)
+	left := h.leave(k)
 	s.members[k] = true
-	h.notify()
+	h.notify(userID, append(left, s)...)
 	return nil
 }
 
 func (h *Hub) Leave(userID, deviceID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.leave(key{userID, deviceID})
-	h.notify()
+	h.notify(userID, h.leave(key{userID, deviceID})...)
 }
 
-// leave ends the session when the host leaves it.
-func (h *Hub) leave(k key) {
+// leave ends the session when the host leaves it, and returns the sessions that changed.
+func (h *Hub) leave(k key) []*session {
+	var left []*session
 	for code, s := range h.sessions {
+		if !s.members[k] {
+			continue
+		}
+		left = append(left, s)
 		if s.host == k {
 			delete(h.sessions, code)
 			continue
 		}
 		delete(s.members, k)
 	}
+	return left
 }
 
 func (h *Hub) hosted(k key) *session {
@@ -365,7 +392,7 @@ func (h *Hub) Invite(userID, deviceID, username string) error {
 		return ErrLimit
 	}
 	s.invited[strings.ToLower(strings.TrimSpace(username))] = true
-	h.notify()
+	h.notify(userID, s)
 	return nil
 }
 
@@ -377,7 +404,7 @@ func (h *Hub) SetGuestControl(userID, deviceID string, on bool) error {
 		return ErrForbidden
 	}
 	s.guestControl = on
-	h.notify()
+	h.notify(userID, s)
 	return nil
 }
 

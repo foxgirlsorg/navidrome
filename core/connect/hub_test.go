@@ -1,6 +1,7 @@
 package connect
 
 import (
+	"encoding/json"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -38,6 +39,41 @@ var _ = Describe("Hub", func() {
 		Expect(other.Commands).ToNot(Receive())
 	})
 
+	// Clients send and read commands as JSON, so a field the relay drops never arrives.
+	relayed := func(sent string) string {
+		var cmd Command
+		Expect(json.Unmarshal([]byte(sent), &cmd)).To(Succeed())
+		Expect(h.Send("1", "desktop", cmd)).To(Succeed())
+		var got Command
+		Expect(desktop.Commands).To(Receive(&got))
+		b, err := json.Marshal(got)
+		Expect(err).ToNot(HaveOccurred())
+		return string(b)
+	}
+
+	It("relays a jump with its song, also to the first one", func() {
+		jump := `{"action":"jump","index":0,"songId":"s1"}`
+		Expect(relayed(jump)).To(MatchJSON(jump))
+	})
+
+	It("relays shuffle being off in a transfer", func() {
+		transfer := `{"action":"transfer","index":1,"queue":["s1","s2"],"shuffle":false,"repeat":"all"}`
+		Expect(relayed(transfer)).To(MatchJSON(transfer))
+	})
+
+	It("leaves shuffle out of a transfer that does not tell it", func() {
+		transfer := `{"action":"transfer","index":1,"queue":["s1","s2"]}`
+		Expect(relayed(transfer)).To(MatchJSON(transfer))
+	})
+
+	It("wakes only the devices of the user whose playback changed", func() {
+		drain(phone, desktop, other)
+		Expect(h.SetState("1", "phone", State{SongID: "s1", Playing: true})).To(Succeed())
+		Expect(phone.Changed).To(Receive())
+		Expect(desktop.Changed).To(Receive())
+		Expect(other.Changed).ToNot(Receive())
+	})
+
 	It("removes a device after the grace period, not before", func() {
 		closePhone()
 		Expect(h.Snapshot("1", "ana", "desktop").Devices).To(HaveLen(2))
@@ -64,6 +100,41 @@ var _ = Describe("Hub", func() {
 		It("shows an invitation to the invited user", func() {
 			Expect(h.Invite("1", "phone", "Ben")).To(Succeed())
 			Expect(h.Snapshot("2", "ben", "laptop").Invites).To(Equal([]Invite{{Code: code, Host: "ana"}}))
+		})
+
+		It("wakes the invited user", func() {
+			drain(other)
+			Expect(h.Invite("1", "phone", "Ben")).To(Succeed())
+			Expect(other.Changed).To(Receive())
+		})
+
+		It("wakes guests when the host's playback changes", func() {
+			Expect(h.Join("2", "laptop", code)).To(Succeed())
+			drain(other)
+			Expect(h.SetState("1", "phone", State{SongID: "s2", Playing: true})).To(Succeed())
+			Expect(other.Changed).To(Receive())
+		})
+
+		It("wakes the host when a guest joins and leaves", func() {
+			drain(phone)
+			Expect(h.Join("2", "laptop", code)).To(Succeed())
+			Expect(phone.Changed).To(Receive())
+			h.Leave("2", "laptop")
+			Expect(phone.Changed).To(Receive())
+		})
+
+		It("wakes guests when the host ends the session", func() {
+			Expect(h.Join("2", "laptop", code)).To(Succeed())
+			drain(other)
+			h.Leave("1", "phone")
+			Expect(other.Changed).To(Receive())
+		})
+
+		It("wakes guests when the host is gone", func() {
+			Expect(h.Join("2", "laptop", code)).To(Succeed())
+			drain(other)
+			closePhone()
+			Eventually(other.Changed).Should(Receive())
 		})
 
 		It("lets only the host invite", func() {
@@ -96,3 +167,13 @@ var _ = Describe("Hub", func() {
 
 	AfterEach(func() { closeDesktop() })
 })
+
+// drain forgets earlier changes, so that a spec sees only its own.
+func drain(conns ...*Conn) {
+	for _, c := range conns {
+		select {
+		case <-c.Changed:
+		default:
+		}
+	}
+}
