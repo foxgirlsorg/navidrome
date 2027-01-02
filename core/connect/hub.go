@@ -39,12 +39,16 @@ type State struct {
 	// Shuffle and Repeat are missing when the device cannot be told to change them.
 	Shuffle *bool  `json:"shuffle,omitempty"`
 	Repeat  string `json:"repeat,omitempty"`
+	// Smart tells whether smart shuffle is on. It is missing when the device does not offer it.
+	Smart *bool `json:"smart,omitempty"`
 	// Jump is set by a device that takes the "jump" command; others need a transfer instead.
 	Jump bool `json:"jump,omitempty"`
 	// Edit is set by a device that takes the "add", "remove" and "move" commands.
 	Edit bool `json:"edit,omitempty"`
 	// Entry is the current place in the shared queue, whose index is then Index. Version 2 only.
 	Entry string `json:"entry,omitempty"`
+	// Held is set while the music waits, for data or for a call to end. That is no pause.
+	Held bool `json:"held,omitempty"`
 	// PlayingFor is how long ago the user started the music, in milliseconds.
 	PlayingFor int64 `json:"playingFor,omitempty"`
 }
@@ -62,6 +66,10 @@ type Command struct {
 	// Shuffle and Repeat are missing in a transfer from a device that does not tell them.
 	Shuffle *bool  `json:"shuffle,omitempty"`
 	Repeat  string `json:"repeat,omitempty"`
+	Smart   *bool  `json:"smart,omitempty"`
+	// Entries and Source hand a whole queue to a device of version 2, which starts at Entry.
+	Entries []Entry `json:"entries,omitempty"`
+	Source  *Source `json:"source,omitempty"`
 	// To is where a "move" ends, counted without the moved song. A missing one is the first place.
 	To int `json:"to,omitempty"`
 	// Next puts the songs of an "add" after the current one instead of at the end.
@@ -75,10 +83,12 @@ type Command struct {
 }
 
 type Device struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	State *State `json:"state,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	// Protocol is the newest version that the device understands.
+	Protocol int    `json:"protocol"`
+	State    *State `json:"state,omitempty"`
 	// Age of State in milliseconds, so clients need no synchronized clocks.
 	Age int64 `json:"age"`
 }
@@ -129,6 +139,8 @@ type device struct {
 	since, stopped time.Time
 	// protocol is the newest version of the protocol that the device understands.
 	protocol int
+	// handed is the song of a paused queue on its way here, which makes the device the main one.
+	handed string
 }
 
 type session struct {
@@ -274,7 +286,7 @@ func (h *Hub) Snapshot(userID, username, deviceID string) Snapshot {
 		if protocol < 2 {
 			state = h.windowed(k)
 		}
-		res.Devices = append(res.Devices, Device{ID: k.device, Name: d.name, Kind: d.kind, State: state, Age: age(d)})
+		res.Devices = append(res.Devices, Device{ID: k.device, Name: d.name, Kind: d.kind, Protocol: d.protocol, State: state, Age: age(d)})
 	}
 	sort.Slice(res.Devices, func(i, j int) bool { return res.Devices[i].ID < res.Devices[j].ID })
 	if a := h.accounts[userID]; a != nil {
@@ -371,6 +383,12 @@ func (h *Hub) SetState(userID, deviceID string, st State) error {
 	} else if started {
 		h.takeOver(k)
 	}
+	if st.SongID != "" && st.SongID == d.handed {
+		d.handed = ""
+		if !guest {
+			h.activate(k)
+		}
+	}
 	var left []*session
 	// A session follows its host when they move playback to another of their devices.
 	for _, s := range h.sessions {
@@ -392,7 +410,7 @@ func (h *Hub) SetState(userID, deviceID string, st State) error {
 
 // Send delivers a command to one of the same user's devices, or to the main one when target is "active".
 func (h *Hub) Send(userID, target string, cmd Command) error {
-	if len(cmd.Queue) > maxQueue {
+	if !validEntries(cmd.Entries) {
 		return ErrLimit
 	}
 	h.mu.Lock()
@@ -411,6 +429,9 @@ func (h *Hub) Send(userID, target string, cmd Command) error {
 	}
 	cmd.Number, cmd.By = 0, ""
 	k := key{userID, target}
+	if len(cmd.Queue) > h.longest(k) {
+		return ErrLimit
+	}
 	if s := h.guestOf(k); s != nil && cmd.Action == "transfer" {
 		if s.host.user != userID {
 			return ErrForbidden
@@ -419,7 +440,33 @@ func (h *Hub) Send(userID, target string, cmd Command) error {
 		delete(s.members, k)
 		h.notify(userID, s)
 	}
-	return h.deliver(k, h.placed(k, cmd))
+	err := h.deliver(k, h.placed(k, cmd))
+	if err == nil && cmd.Action == "transfer" {
+		h.devices[k].handed = cmd.pausedSong()
+	}
+	return err
+}
+
+// pausedSong is the song that a transfer leaves paused, or empty if it is to play.
+func (c Command) pausedSong() string {
+	if c.Playing {
+		return ""
+	}
+	if at := slices.IndexFunc(c.Entries, func(e Entry) bool { return e.Key == c.Entry }); at >= 0 {
+		return c.Entries[at].ID
+	}
+	if c.Index >= 0 && c.Index < len(c.Queue) {
+		return c.Queue[c.Index]
+	}
+	return ""
+}
+
+// longest is how many songs the device takes at once.
+func (h *Hub) longest(k key) int {
+	if d := h.devices[k]; d != nil && d.protocol >= 2 {
+		return maxShared
+	}
+	return maxQueue
 }
 
 func (h *Hub) deliver(k key, cmd Command) error {
@@ -622,9 +669,6 @@ var (
 
 // SessionSend passes a command from a member, or from another device of theirs, to the host if the host allows it.
 func (h *Hub) SessionSend(userID, deviceID string, cmd Command) error {
-	if len(cmd.Queue) > maxQueue {
-		return ErrLimit
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	me := key{userID, deviceID}
@@ -634,6 +678,9 @@ func (h *Hub) SessionSend(userID, deviceID string, cmd Command) error {
 	}
 	if s == nil {
 		return ErrNotFound
+	}
+	if len(cmd.Queue) > h.longest(s.host) {
+		return ErrLimit
 	}
 	host, member := h.devices[s.host], h.devices[me]
 	if host == nil || member == nil {

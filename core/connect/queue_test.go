@@ -84,6 +84,34 @@ var _ = Describe("Shared queue", func() {
 			Expect(phone.Commands).ToNot(Receive())
 		})
 
+		It("stays the same while it waits for a call to end", func() {
+			play("phone", "a")
+			Expect(h.SetState("1", "desktop", State{SongID: "b", Playing: true})).To(Succeed())
+			Expect(h.SetState("1", "phone", State{SongID: "a", Held: true})).To(Succeed())
+			Expect(active().DeviceID).To(Equal("phone"))
+			play("phone", "a")
+			Expect(desktop.Commands).ToNot(Receive())
+		})
+
+		It("is not one that only waits to start", func() {
+			play("phone", "a")
+			pause("desktop", "b")
+			Expect(h.SetState("1", "desktop", State{SongID: "b", Held: true})).To(Succeed())
+			Expect(active().DeviceID).To(Equal("phone"))
+			Expect(phone.Commands).ToNot(Receive())
+		})
+
+		It("changes when a paused queue is handed over", func() {
+			play("phone", "a")
+			pause("phone", "a")
+			handed := Command{Action: "transfer", Entries: queue(1, "z", "a").Entries, Entry: "ka"}
+			Expect(h.Send("1", "desktop", handed)).To(Succeed())
+			Expect(desktop.Commands).To(Receive(Equal(handed)))
+			Expect(active().DeviceID).To(Equal("phone"), "until the desktop has it")
+			pause("desktop", "a")
+			Expect(active().DeviceID).To(Equal("desktop"))
+		})
+
 		It("is forgotten with its queue when it is gone", func() {
 			play("phone", "a")
 			Expect(h.SetQueue("1", "phone", queue(1, "a"))).To(Succeed())

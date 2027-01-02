@@ -25,7 +25,7 @@ type Entry struct {
 	ID  string `json:"id"`
 	// Order is the place before shuffling, for the device that turns shuffle off.
 	Order float64 `json:"order"`
-	// Tag is "next", "queue", "smart" or empty. Only the apps give it a meaning.
+	// Tag is "next", "queue", "smart", "endless" or empty. Only the apps give it a meaning.
 	Tag string `json:"tag,omitempty"`
 }
 
@@ -169,13 +169,14 @@ func (a *account) view() Active {
 }
 
 func (d *device) audible() bool {
-	return d.state != nil && d.state.SongID != "" && d.state.Playing
+	return d.state != nil && d.state.SongID != "" && (d.state.Playing || d.state.Held && !d.since.IsZero())
 }
 
 // sounds records what a new state means for who plays, and reports whether the user started the device.
 func (d *device) sounds(st State, now time.Time) bool {
 	before, known := d.audible(), d.state != nil
-	after := st.SongID != "" && st.Playing
+	// Waiting goes on with the music, but does not start it.
+	after := st.SongID != "" && (st.Playing || st.Held && before)
 	switch {
 	case after && !known:
 		// It was playing already when it connected, which stops nobody.
