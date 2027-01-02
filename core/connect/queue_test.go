@@ -30,7 +30,7 @@ var _ = Describe("Shared queue", func() {
 	queue := func(version int64, songs ...string) Queue {
 		q := Queue{Version: version}
 		for i, id := range songs {
-			q.Entries = append(q.Entries, Entry{Key: "k" + id, ID: id, Order: float64(i)})
+			q.Entries = append(q.Entries, QueueEntry{Key: "k" + id, ID: id, Order: float64(i)})
 		}
 		return q
 	}
@@ -143,7 +143,7 @@ var _ = Describe("Shared queue", func() {
 		It("are applied in order and passed on to devices that know them", func() {
 			edit := QueueEdit{Base: 1, Version: 2, Splices: []Splice{
 				{At: 1, Remove: 1},
-				{At: 2, Insert: []Entry{{Key: "x", ID: "d", Tag: "next"}}},
+				{At: 2, Insert: []QueueEntry{{Key: "x", ID: "d", Tag: "next"}}},
 			}}
 			Expect(h.EditQueue("1", "phone", edit)).To(Succeed())
 			Expect(songs()).To(Equal([]string{"a", "c", "d"}))

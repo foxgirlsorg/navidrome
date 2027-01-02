@@ -71,8 +71,8 @@ type Command struct {
 	Smart   *bool  `json:"smart,omitempty"`
 	Endless *bool  `json:"endless,omitempty"`
 	// Entries and Source hand a whole queue to a device of version 2, which starts at Entry.
-	Entries []Entry `json:"entries,omitempty"`
-	Source  *Source `json:"source,omitempty"`
+	Entries []QueueEntry `json:"entries,omitempty"`
+	Source  *Source      `json:"source,omitempty"`
 	// To is where a "move" ends, counted without the moved song. A missing one is the first place.
 	To int `json:"to,omitempty"`
 	// Next puts the songs of an "add" after the current one instead of at the end.
@@ -455,7 +455,7 @@ func (c Command) pausedSong() string {
 	if c.Playing {
 		return ""
 	}
-	if at := slices.IndexFunc(c.Entries, func(e Entry) bool { return e.Key == c.Entry }); at >= 0 {
+	if at := slices.IndexFunc(c.Entries, func(e QueueEntry) bool { return e.Key == c.Entry }); at >= 0 {
 		return c.Entries[at].ID
 	}
 	if c.Index >= 0 && c.Index < len(c.Queue) {

@@ -408,9 +408,7 @@ const SidePanel = ({ lyrics, queue }) => {
           <CloseIcon fontSize="small" />
         </IconButton>
       </div>
-      <div className={classes.body}>
-        {show === 'queue' ? queue : lyrics}
-      </div>
+      <div className={classes.body}>{show === 'queue' ? queue : lyrics}</div>
     </aside>
   )
 }

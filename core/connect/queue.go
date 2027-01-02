@@ -9,7 +9,7 @@ import (
 const (
 	// maxShared is the longest shared queue; maxQueue is the longest one version 1 carries.
 	maxShared = 10000
-	// The part of a shared queue that version 1 and session members are shown.
+	// windowSize is the part of a shared queue that version 1 and session members are shown, with windowPast songs before the current one.
 	windowSize = 500
 	windowPast = 50
 	// resumeGap tells a player that stalled for a moment from one that was started again.
@@ -19,8 +19,8 @@ const (
 // ErrStale means that the sender acted on an older queue or an older main device.
 var ErrStale = errors.New("out of date")
 
-// Entry is one place in a shared queue. The same song can be in several.
-type Entry struct {
+// QueueEntry is one place in a shared queue. The same song can be in several.
+type QueueEntry struct {
 	Key string `json:"key"`
 	ID  string `json:"id"`
 	// Order is the place before shuffling, for the device that turns shuffle off.
@@ -38,16 +38,16 @@ type Source struct {
 
 // Queue is the main device's queue. Entries are never changed in place, so a copy can be read unlocked.
 type Queue struct {
-	Version int64   `json:"version"`
-	Source  *Source `json:"source,omitempty"`
-	Entries []Entry `json:"entries"`
+	Version int64        `json:"version"`
+	Source  *Source      `json:"source,omitempty"`
+	Entries []QueueEntry `json:"entries"`
 }
 
 // Splice removes entries at a place and puts others there.
 type Splice struct {
-	At     int     `json:"at"`
-	Remove int     `json:"remove,omitempty"`
-	Insert []Entry `json:"insert,omitempty"`
+	At     int          `json:"at"`
+	Remove int          `json:"remove,omitempty"`
+	Insert []QueueEntry `json:"insert,omitempty"`
 }
 
 // QueueEdit turns the queue of version Base into the one of Version, one splice after another.
@@ -73,7 +73,7 @@ type account struct {
 	queue  *Queue
 }
 
-func validEntries(entries []Entry) bool {
+func validEntries(entries []QueueEntry) bool {
 	if len(entries) > maxShared {
 		return false
 	}
@@ -242,13 +242,13 @@ func (h *Hub) elect(userID string) {
 }
 
 // shared returns the whole queue of a device that keeps it here instead of in its state, and its current place.
-func (h *Hub) shared(k key) ([]Entry, int) {
+func (h *Hub) shared(k key) ([]QueueEntry, int) {
 	d, a := h.devices[k], h.owned(k)
 	if d == nil || d.state == nil || a == nil || a.queue == nil || len(d.state.Queue) > 0 {
 		return nil, 0
 	}
 	entries := a.queue.Entries
-	at := slices.IndexFunc(entries, func(e Entry) bool { return e.Key == d.state.Entry })
+	at := slices.IndexFunc(entries, func(e QueueEntry) bool { return e.Key == d.state.Entry })
 	if at < 0 || entries[at].ID != d.state.SongID {
 		// The state and the queue arrive apart, so one can be ahead for a moment.
 		return nil, 0
