@@ -2,27 +2,48 @@ import React, { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useDataProvider, useNotify } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
-import { addTracks, playNext, setShuffle } from '../actions'
+import {
+  addTracks,
+  currentPlaying,
+  fillSongs,
+  loadQueue,
+  playNext,
+  setShuffle,
+} from '../actions'
 import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
 import {
   deviceId,
   eventsUrl,
+  fetchQueue,
   sendCommand,
+  sendQueue,
   sendState,
   sessionAction,
 } from './client'
 import {
+  QUEUE_LIMIT,
+  commandTarget,
   followedSession,
-  jumpTarget,
+  handOver,
+  handedQueue,
+  isOn,
   moveTarget,
+  playbackOf,
   positionNow,
   queueWindow,
   remoteDevice,
-  transferAction,
+  sharedQueue,
+  windowStart,
 } from './logic'
-import { connectSnapshot, connectUi } from './reducer'
+import {
+  connectEdit,
+  connectQueue,
+  connectSnapshot,
+  connectUi,
+} from './reducer'
+import { keepsQueue, numbered, splices } from './shared'
 import ConnectPanel from './ConnectPanel'
 import RemoteBar from './RemoteBar'
 import { repeatOf, setRepeat } from '../playerbar/modes'
@@ -30,6 +51,11 @@ import { toGain, toPosition } from '../playerbar/volume'
 
 const REPORT_MS = 10000
 const DRIFT_S = 2
+// How long the main device may be gone before this one goes on with its queue.
+const GONE_MS = 3000
+const RETRY_MS = 3000
+// A shorter pause is a change of songs, not a new start.
+const RESUME_MS = 3000
 
 // The classic layout has no shuffle or repeat buttons to report or hand over.
 const modesOf = (player) =>
@@ -44,7 +70,6 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
   const dataProvider = useDataProvider()
   const notify = useNotify()
   const connect = useSelector((s) => s.connect)
-  const localPlaying = useRef(false)
   const [playing, setPlaying] = React.useState(false)
   const audioRef = useRef(audioInstance)
   audioRef.current = audioInstance
@@ -55,31 +80,93 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
   const reported = useRef(null)
   // A source to pause once the target of a transfer plays.
   const handover = useRef(null)
+  // The shared queue as the server has it from this device.
+  const sent = useRef(null)
+  // When the user started the music, and when it last stopped.
+  const since = useRef(null)
+  const stopped = useRef(0)
+  // What the main device last played, to go on with once it is gone.
+  const kept = useRef(null)
+  const filling = useRef(false)
+  const reports = useRef(Promise.resolve())
+  const reportDue = useRef(false)
 
-  const report = useCallback(() => {
-    const audio = audioRef.current
-    const player = store.getState().player
+  // Brings the server's copy of the queue up to date, with an edit where that is enough.
+  const share = useCallback(async (player, number) => {
+    const { entries, index } = sharedQueue(player.queue, player.current.uuid)
+    const { source } = player
+    const last = sent.current
+    sent.current = null
+    const next = Math.max(Date.now(), (last?.version || 0) + 1)
+    let version
+    const changes =
+      last?.number === number &&
+      last.source === source &&
+      splices(last.entries, entries)
+    if (changes && !changes.length) version = last.version
+    else if (changes) {
+      const edit = { base: last.version, version: next, splices: changes }
+      // Refused when the server has another queue, which then takes the whole one.
+      version = await sendQueue({ edit }).then(
+        () => next,
+        () => undefined,
+      )
+    }
+    if (!version) {
+      await sendQueue({ queue: { version: next, source, entries } })
+      version = next
+    }
+    sent.current = { number, version, source, entries }
+    return { queue: [], index, entry: entries[index].key }
+  }, [])
+
+  const tell = useCallback(async () => {
+    const { connect, player } = store.getState()
+    const shares = keepsQueue(connect.devices, deviceId)
     const current = player.current || {}
     const song = current.isRadio ? undefined : current.song
+    let queue = song && queueWindow(player.queue, current.uuid)
+    if (song && shares && connect.active?.deviceId === deviceId) {
+      queue = await share(player, connect.active.number).catch(() => queue)
+    }
     if (song) reported.current = current.uuid
-    sendState({
+    const audio = audioRef.current
+    const on = !!song && !!audio && !audio.paused
+    const waits =
+      shares && on && audio.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+    await sendState({
       ...(song && {
         songId: current.trackId,
         title: song.title,
         artist: song.artist,
         coverArt: `mf-${current.trackId}`,
         duration: song.duration,
-        ...queueWindow(player.queue, current.uuid),
+        ...queue,
       }),
       position: audio?.currentTime || 0,
       volume: toPosition(audio?.volume ?? 1),
-      playing: !!song && !!audio && !audio.paused,
+      playing: on && !waits,
+      held: on && waits,
+      playingFor: since.current ? Date.now() - since.current : 0,
       blocked: blocked.current,
       jump: true,
       edit: true,
       ...modesOf(player),
-    }).catch(() => {}) // The stream may not be up yet; the next report follows.
-  }, [store])
+    })
+  }, [share, store])
+
+  // One report at a time, as a state counts in the queue that was sent before it.
+  const report = useCallback(() => {
+    // A queue that is to arrive paused plays muted for a moment, which is nobody's business.
+    if (reportDue.current || pending.current?.play === false) return
+    reportDue.current = true
+    reports.current = reports.current
+      .then(() => {
+        reportDue.current = false
+        return tell()
+      })
+      .catch(() => {}) // The stream may not be up yet; the next report follows.
+  }, [tell])
 
   const start = useCallback(() => {
     audioRef.current?.play()?.catch((e) => {
@@ -90,33 +177,93 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
     })
   }, [notify, report])
 
+  // Songs by id, with null for one that is not available.
+  const read = useCallback(
+    async (ids) => {
+      const { data } = await dataProvider.getMany('song', { ids })
+      const songs = Object.fromEntries(ids.map((id) => [id, null]))
+      data.forEach((s) => {
+        if (!s.missing) songs[s.id] = s
+      })
+      return songs
+    },
+    [dataProvider],
+  )
+
+  // Reads the songs of a long queue that it was loaded without.
+  const fill = useCallback(async () => {
+    if (filling.current) return
+    filling.current = true
+    try {
+      for (;;) {
+        const { queue } = store.getState().player
+        const ids = new Set(queue.filter((i) => i.bare).map((i) => i.trackId))
+        if (!ids.size) break
+        const songs = {}
+        for (let at = 0; at < ids.size; at += QUEUE_LIMIT) {
+          const part = [...ids].slice(at, at + QUEUE_LIMIT)
+          Object.assign(songs, await read(part))
+        }
+        // A new queue in the middle of a load would start that again.
+        while (pending.current) {
+          await new Promise((resolve) => setTimeout(resolve, 200))
+        }
+        dispatch(fillSongs(songs))
+      }
+    } catch {
+      // They still play, and the next song tries again.
+    } finally {
+      filling.current = false
+    }
+  }, [dispatch, read, store])
+
+  const settle = useCallback(() => {
+    const p = pending.current
+    pending.current = null
+    if (p?.muted !== undefined) audioRef.current.muted = p.muted
+  }, [])
+
   const load = useCallback(
     async (command) => {
-      const { queue, index, position, playing: play, repeat } = command
-      const id = queue?.[index || 0]
+      const { position, playing: play, repeat, shuffle, source } = command
+      const { entries, index } = handedQueue(command)
+      const id = entries[index]?.id
       if (!id) return
+      settle()
       // The items playing now, to tell them from the reloaded ones.
       const before = new Set(store.getState().player.queue.map((i) => i.uuid))
-      const next = { id, position, play, before, until: Date.now() + 15000 }
+      const next = {
+        id,
+        position,
+        play: !!play,
+        before,
+        until: Date.now() + 15000,
+      }
       pending.current = next
       try {
-        const { data } = await dataProvider.getMany('song', { ids: queue })
-        const songs = Object.fromEntries(data.map((s) => [s.id, s]))
-        const action = transferAction(
-          songs,
-          command,
-          store.getState().player.shuffled,
-        )
-        if (!action.data[id]) throw new Error('unavailable')
+        const from = windowStart(entries.length, index)
+        const near = entries.slice(from, from + QUEUE_LIMIT).map((e) => e.id)
+        const songs = await read([...new Set(near)])
+        if (pending.current !== next) return
+        if (!songs[id]) throw new Error('unavailable')
+        const audio = audioRef.current
+        // The old player can only load a song by playing it.
+        if (!play && audio) {
+          next.muted = audio.muted
+          audio.muted = true
+        }
         if (repeat) dispatch(setRepeat(repeat))
-        dispatch(action)
+        const shuffled = shuffle ?? store.getState().player.shuffled
+        dispatch(loadQueue({ entries, index, songs, shuffled, source }))
         next.loadedAt = Date.now()
+        fill()
       } catch (e) {
-        pending.current = null
+        if (pending.current !== next) return
+        settle()
         notify('connect.unavailable', 'warning')
       }
     },
-    [dataProvider, dispatch, notify, store],
+    [dispatch, fill, notify, read, settle, store],
   )
 
   useEffect(() => {
@@ -124,7 +271,8 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       const p = pending.current
       const audio = audioRef.current
       if (!p || !audio) return
-      const current = store.getState().player.current
+      const player = store.getState().player
+      const current = player.current
       // Seeking before the new item runs would be undone by its load. Where the
       // browser refuses to start it, give up waiting for that after a while.
       const started = p.uuid
@@ -138,24 +286,32 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       if (!ready && !late) return
       if (ready) {
         audio.currentTime = p.position || 0
-        if (!p.play) audio.pause()
-        else if (audio.paused) start()
+        if (!p.play && !started) {
+          // The browser refused, so the old player never named the song.
+          const item = player.queue[player.playIndex ?? player.savedPlayIndex]
+          if (item) {
+            dispatch(currentPlaying({ ...item, volume: player.volume }))
+          }
+        }
+        if (p.play && audio.paused) start()
       }
-      pending.current = null
+      if (!p.play) audio.pause()
+      settle()
+      if (!p.play) report()
     }, 200)
     return () => clearInterval(timer)
-  }, [store, start])
+  }, [dispatch, report, settle, store, start])
 
   // Plays another song of the queue in place.
   const jump = useCallback(
-    ({ index, songId }) => {
+    (cmd) => {
       const player = store.getState().player
-      const at = jumpTarget(player.queue, reported.current, index, songId)
+      const at = commandTarget(player.queue, reported.current, cmd)
       if (at < 0) return
       const item = player.queue[at]
       const loaded =
         player.current?.uuid || player.queue[player.savedPlayIndex]?.uuid
-      pending.current = null
+      settle()
       // The old player ignores an index it is already on.
       if (item.uuid === loaded) return start()
       // Start it through `start` if the browser refuses, to report that.
@@ -168,7 +324,7 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       }
       audioRef.current.playByIndex(at)
     },
-    [start, store],
+    [settle, start, store],
   )
 
   // Changes the queue for another device or a session guest.
@@ -177,8 +333,13 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       if (cmd.action === 'add') {
         try {
           const ids = cmd.queue
-          const { data } = await dataProvider.getMany('song', { ids })
-          const songs = Object.fromEntries(data.map((s) => [s.id, s]))
+          const found = {}
+          for (let at = 0; at < ids.length; at += QUEUE_LIMIT) {
+            Object.assign(found, await read(ids.slice(at, at + QUEUE_LIMIT)))
+          }
+          const songs = Object.fromEntries(
+            Object.entries(found).filter(([, song]) => song),
+          )
           const add = cmd.next ? playNext : addTracks
           dispatch({ ...add(songs, ids), here: true })
         } catch {
@@ -187,10 +348,10 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
         return
       }
       const { queue, current } = store.getState().player
-      const at = jumpTarget(queue, reported.current, cmd.index, cmd.songId)
+      const at = commandTarget(queue, reported.current, cmd)
       if (at < 0) return
       if (cmd.action === 'move') {
-        const to = moveTarget(queue, reported.current, cmd.to)
+        const to = moveTarget(queue, reported.current, cmd.to, !!cmd.entry)
         if (to >= 0 && to !== at) {
           playerRef.current?.onAudioListsSortEnd({ oldIndex: at, newIndex: to })
         }
@@ -206,7 +367,7 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
         playerRef.current.onDeleteAudioLists(key)({ stopPropagation() {} })
       }
     },
-    [dataProvider, dispatch, notify, playerRef, store],
+    [dispatch, notify, playerRef, read, store],
   )
 
   const run = useCallback(
@@ -244,6 +405,9 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       source.addEventListener('devices', (e) =>
         dispatch(connectSnapshot(JSON.parse(e.data))),
       )
+      source.addEventListener('queue', (e) =>
+        dispatch(connectEdit(JSON.parse(e.data))),
+      )
       source.addEventListener('command', (e) =>
         runRef.current(JSON.parse(e.data)),
       )
@@ -270,16 +434,28 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       timer = setTimeout(report, 300)
     }
     const onPlayState = () => {
-      localPlaying.current = !audio.paused
+      if (pending.current?.play === false) return
       setPlaying(!audio.paused)
-      if (!audio.paused) {
+      if (audio.paused) stopped.current = Date.now()
+      else {
         blocked.current = false
+        kept.current = null
+        if (!since.current || Date.now() - stopped.current > RESUME_MS) {
+          since.current = Date.now()
+        }
         // Playing here ends the remote control of another device.
         dispatch(connectUi({ chosen: null }))
       }
       soon()
     }
-    const events = ['seeked', 'volumechange', 'loadedmetadata', 'ended']
+    const events = [
+      'seeked',
+      'volumechange',
+      'loadedmetadata',
+      'ended',
+      'waiting',
+      'playing',
+    ]
     events.forEach((e) => audio.addEventListener(e, soon))
     audio.addEventListener('play', onPlayState)
     audio.addEventListener('pause', onPlayState)
@@ -303,21 +479,79 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
     const timer = setTimeout(report, 300)
     return () => clearTimeout(timer)
   }, [currentUuid, mode, queue, shuffled, report])
+  useEffect(() => {
+    fill()
+  }, [currentUuid, fill])
 
-  const { devices, session, chosen } = connect
+  const { active, devices, session, shared, chosen } = connect
+  const shares = keepsQueue(devices, deviceId)
+  const mine = active?.deviceId === deviceId
   const guest = session && !session.isHost ? session : null
   const remote = guest
     ? undefined
-    : remoteDevice(devices, deviceId, chosen, playing)
+    : remoteDevice(devices, deviceId, chosen, playing, active?.deviceId)
 
   const followed = followedSession(connect, remote)
 
-  // Keep controlling the same device after it is paused.
+  // The server asks for the queue by making this the main device.
+  const number = active?.number
   useEffect(() => {
-    if (remote && remote.id !== chosen) {
+    if (mine && sent.current?.number !== number) report()
+  }, [mine, number, report])
+
+  // Reads the main device's queue, unless the edits have kept it up to date.
+  const [tries, setTries] = React.useState(0)
+  const wanted = mine ? 0 : active?.queueVersion || 0
+  const known = shared?.number === number ? shared.version : 0
+  useEffect(() => {
+    if (known >= wanted) return
+    let stale = false
+    let retry
+    fetchQueue()
+      .then((data) => !stale && dispatch(connectQueue(data)))
+      .catch(() => {
+        if (stale) return
+        retry = setTimeout(() => setTries((n) => n + 1), RETRY_MS)
+      })
+    return () => {
+      stale = true
+      clearTimeout(retry)
+    }
+  }, [dispatch, known, number, tries, wanted])
+
+  const isGuest = !!guest
+  useEffect(() => {
+    if (!active) return
+    const main = !mine && devices.find((d) => d.id === active.deviceId)
+    kept.current = main?.state?.songId
+      ? {
+          ...playbackOf(connect, main, Date.now()),
+          playing: false,
+          of: main.id,
+        }
+      : null
+  }, [active, connect, devices, mine])
+
+  // Goes on with the queue of a main device that is gone, paused where it was.
+  const orphaned = shares && !active && !isGuest && !playing
+  useEffect(() => {
+    if (!orphaned) return
+    const timer = setTimeout(() => {
+      const last = kept.current
+      kept.current = null
+      // A device that is still there has ended its queue itself.
+      const { devices } = store.getState().connect
+      if (last?.entries && !devices.some((d) => d.id === last.of)) load(last)
+    }, GONE_MS)
+    return () => clearTimeout(timer)
+  }, [load, orphaned, store])
+
+  // Keep controlling the same device after it is paused, which a main device does by itself.
+  useEffect(() => {
+    if (!shares && remote && remote.id !== chosen) {
       dispatch(connectUi({ chosen: remote.id }))
     }
-  }, [remote, chosen, dispatch])
+  }, [remote, chosen, dispatch, shares])
 
   // Follow the host of the joined session.
   useEffect(() => {
@@ -364,15 +598,17 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
     if (state?.blocked) {
       handover.current = null
       notify('connect.targetBlocked', 'warning')
-    } else if (state?.songId === move.songId && state.playing === move.play) {
+    } else if (state?.songId === move.songId && isOn(state) === move.play) {
       handover.current = null
+      // Such a server stops the other device itself.
+      if (shares) return
       if (move.source === deviceId) audioRef.current?.pause()
       else sendCommand(move.source, { action: 'pause' }).catch(() => {})
       dispatch(
         connectUi({ chosen: move.target === deviceId ? null : move.target }),
       )
     }
-  }, [devices, dispatch, notify])
+  }, [devices, dispatch, notify, shares])
 
   // Moves what is playing to the target device.
   const transfer = useCallback(
@@ -394,51 +630,48 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       let from
       if (remote) {
         source = remote.id
-        const s = remote.state
-        from = {
-          queue: s.queue,
-          index: s.index || 0,
-          shuffle: s.shuffle,
-          repeat: s.repeat,
-          playing: s.playing,
-          position: positionNow(s, remote.age, connect.receivedAt, Date.now()),
-        }
+        from = playbackOf(connect, remote, Date.now())
       } else if (player.current?.uuid && !player.current.isRadio) {
         from = {
-          ...queueWindow(player.queue, player.current.uuid),
+          ...sharedQueue(player.queue, player.current.uuid),
+          source: player.source,
+          songId: player.current.trackId,
           ...modesOf(player),
           playing: !!audio && !audio.paused,
           position: audio?.currentTime || 0,
         }
       }
       if (source === target) return
-      if (!from?.queue?.length) {
+      if (!from?.entries?.length && !from?.queue?.length) {
         dispatch(connectUi({ chosen: target === deviceId ? null : target }))
         return
       }
       handover.current = {
         source,
         target,
-        songId: from.queue[from.index],
+        songId: from.songId,
         play: from.playing,
         until: Date.now() + 20000,
       }
-      const command = { action: 'transfer', ...from }
-      if (target === deviceId) load(command)
+      const { protocol } = devices.find((d) => d.id === target) || {}
+      const command = handOver(from, protocol)
+      // A paused queue makes its device the main one only if it comes by way of the server.
+      if (target === deviceId && (from.playing || !shares)) load(command)
       else {
-        sendCommand(target, command).catch(() => {
+        sendCommand(target, numbered(connect, target, command)).catch(() => {
           handover.current = null
           notify('connect.unreachable', 'warning')
         })
       }
     },
-    [followed, remote, connect.receivedAt, store, dispatch, load, notify],
+    [followed, remote, connect, devices, shares, store, dispatch, load, notify],
   )
 
   const barVisible = !!remote || !!guest
+  const shown = remote?.id || null
   useEffect(() => {
-    dispatch(connectUi({ barVisible }))
-  }, [barVisible, dispatch])
+    dispatch(connectUi({ barVisible, shown }))
+  }, [barVisible, dispatch, shown])
 
   const appTheme = useCurrentTheme()
   const theme = React.useMemo(
@@ -453,7 +686,11 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
 
   return (
     <ThemeProvider theme={theme}>
-      <ConnectPanel remote={remote} playing={playing} onTransfer={transfer} />
+      <ConnectPanel
+        remote={remote}
+        playing={playing || mine}
+        onTransfer={transfer}
+      />
       {barVisible && (
         <RemoteBar
           remote={remote}

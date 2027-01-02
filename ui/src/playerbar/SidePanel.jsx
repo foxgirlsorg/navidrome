@@ -6,11 +6,12 @@ import { Button, ButtonBase, IconButton } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
 import DragIndicatorIcon from '@material-ui/icons/DragIndicator'
 import EqualizerIcon from '@material-ui/icons/Equalizer'
-import { openSaveQueueDialog, setShuffle } from '../actions'
+import { openSaveQueueDialog, setEndless, setShuffle } from '../actions'
 import { useIsBlocked } from '../blocked/useBlocked'
 import { connectUi } from '../connect/reducer'
 import {
   CloseIcon,
+  RadioIcon,
   RepeatIcon,
   RepeatOneIcon,
   ShuffleIcon,
@@ -163,15 +164,18 @@ export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
   const uuid = useSelector((s) => s.player.current?.uuid)
   const mode = useSelector((s) => s.player.mode)
   const shuffled = useSelector((s) => !!s.player.shuffled)
+  const endless = useSelector((s) => !!s.player.endless)
+  const radio = useSelector((s) => !!s.player.current?.isRadio)
   const dragged = useRef(null)
   const isBlocked = useIsBlocked()
-  const toggle = (label, on, action, Icon) => (
+  const toggle = (label, on, action, Icon, disabled) => (
     <IconButton
       size="small"
       className={clsx(classes.mode, on && classes.modeOn)}
       aria-label={translate(label)}
       aria-pressed={!!on}
       title={translate(label)}
+      disabled={disabled}
       onClick={() => dispatch(action())}
     >
       <Icon style={{ fontSize: 17 }} />
@@ -196,6 +200,15 @@ export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
           })}
         </span>
         <SleepTimer className={classes.timer} onClassName={classes.modeOn} />
+        {!radio &&
+          toggle(
+            'connect.endless',
+            endless,
+            () => setEndless(!endless),
+            RadioIcon,
+            // A queue that repeats never comes to its end.
+            repeatOf(mode) === 'all',
+          )}
         {toggle(
           'connect.shuffle',
           shuffled,

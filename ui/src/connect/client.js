@@ -13,8 +13,15 @@ export const eventsUrl = () => {
     deviceId,
     name: deviceName(navigator.userAgent),
     kind: 'web',
+    protocol: 2,
   })
   return url ? baseUrl(url) : ''
+}
+
+const answer = async (res) => {
+  const body = (await res.json())['subsonic-response']
+  if (body.status !== 'ok') throw new Error(body.error?.message)
+  return body
 }
 
 const post = async (endpoint, params) => {
@@ -22,13 +29,26 @@ const post = async (endpoint, params) => {
   const res = await fetch(baseUrl(path), {
     method: 'POST',
     body: new URLSearchParams(query),
+    // Reports wait for each other, so none may hang.
+    signal: AbortSignal.timeout?.(10000),
   })
-  const body = (await res.json())['subsonic-response']
-  if (body.status !== 'ok') throw new Error(body.error?.message)
+  return answer(res)
 }
 
 export const sendState = (state) =>
   post('connectState', { deviceId, state: JSON.stringify(state) })
+
+// `change` is a whole `queue`, or an `edit` of the last one sent.
+export const sendQueue = (change) => {
+  const [[kind, value]] = Object.entries(change)
+  return post('connectQueue', { deviceId, [kind]: JSON.stringify(value) })
+}
+
+export const fetchQueue = async () => {
+  const res = await fetch(baseUrl(subsonic.url('connectQueue')))
+  const { number, version, source, entry } = (await answer(res)).connectQueue
+  return { number, version, source, entries: entry || [] }
+}
 
 export const sendCommand = (target, command) =>
   post('connectCommand', {

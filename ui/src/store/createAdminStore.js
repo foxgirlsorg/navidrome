@@ -89,12 +89,22 @@ const createAdminStore = ({
       saveState({
         theme: state.theme,
         library: state.library,
-        player: (({ queue, volume, savedPlayIndex, mode, shuffled }) => ({
+        player: (({
           queue,
           volume,
           savedPlayIndex,
           mode,
           shuffled,
+          endless,
+          source,
+        }) => ({
+          queue,
+          volume,
+          savedPlayIndex,
+          mode,
+          shuffled,
+          endless,
+          source,
         }))(state.player),
         albumView: state.albumView,
         settings: state.settings,

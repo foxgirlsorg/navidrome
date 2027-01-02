@@ -5,8 +5,12 @@ import {
   PLAYER_ADD_TRACKS,
   PLAYER_CLEAR_QUEUE,
   PLAYER_CURRENT,
+  PLAYER_FILL_SONGS,
+  PLAYER_GO_ON,
+  PLAYER_LOAD_QUEUE,
   PLAYER_PLAY_NEXT,
   PLAYER_PLAY_TRACKS,
+  PLAYER_SET_ENDLESS,
   PLAYER_SET_TRACK,
   PLAYER_SET_VOLUME,
   PLAYER_SYNC_QUEUE,
@@ -20,6 +24,7 @@ import { getLayoutPreference } from '../layout/layoutPreference'
 import {
   addAtEnd,
   addAfter,
+  endOf,
   shuffleQueue,
   unshuffleQueue,
 } from './shuffleQueue'
@@ -111,6 +116,7 @@ const reduceClearQueue = (state) => ({
   ...initialState,
   mode: state.mode,
   shuffled: state.shuffled,
+  endless: state.endless,
   clear: true,
 })
 
@@ -143,7 +149,35 @@ const reducePlayTracks = (state, { data, id, picked, keepAll, unshuffled }) => {
     ...state,
     shuffled,
     queue,
+    source: undefined,
     playIndex,
+    clear: true,
+    autoPlay: true,
+  }
+}
+
+// A queue from another device can be long, so songs not read yet are `bare` until they are filled in.
+const bareItem = (id) => ({
+  ...mapToAudioLists({ id }),
+  cover: subsonic.getCoverArtUrl({ id, album: true }, 300),
+  bare: true,
+})
+
+const reduceLoadQueue = (state, { data }) => {
+  const { entries, index, songs, source } = data
+  const shuffled = canShuffleQueue() && !!data.shuffled
+  const kept = entries.filter(({ id }) => songs[id] !== null)
+  return {
+    ...state,
+    shuffled,
+    queue: kept.map(({ id, key, order, tag }) => ({
+      ...(songs[id] ? mapToAudioLists(songs[id]) : bareItem(id)),
+      key,
+      tag,
+      ...(shuffled && { position: order }),
+    })),
+    source,
+    playIndex: kept.indexOf(entries[index]),
     clear: true,
     autoPlay: true,
   }
@@ -153,6 +187,7 @@ const reduceSetTrack = (state, { data }) => {
   return {
     ...state,
     queue: [mapToAudioLists(data)],
+    source: undefined,
     playIndex: 0,
     clear: true,
     autoPlay: true,
@@ -161,11 +196,31 @@ const reduceSetTrack = (state, { data }) => {
 
 const reduceAddTracks = (state, { data }) => {
   const tracks = Object.keys(data).map((id) => mapToAudioLists(data[id]))
+  const playing = state.queue.findIndex(
+    (item) => item.uuid === state.current?.uuid,
+  )
+  const end = endOf(state.queue, Math.max(playing, state.savedPlayIndex ?? 0))
+  return {
+    ...state,
+    queue: addAtEnd(state.queue, tracks, end),
+    // The old player itself can only add songs at the end.
+    clear: end < state.queue.length,
+  }
+}
+
+const reduceGoOn = (state, { data }) => {
+  const tracks = Object.keys(data).map((id) => ({
+    ...mapToAudioLists(data[id]),
+    tag: 'endless',
+  }))
   return { ...state, queue: addAtEnd(state.queue, tracks), clear: false }
 }
 
 const reducePlayNext = (state, { data }) => {
-  const newTracks = Object.keys(data).map((id) => mapToAudioLists(data[id]))
+  const newTracks = Object.keys(data).map((id) => ({
+    ...mapToAudioLists(data[id]),
+    tag: 'next',
+  }))
   const at = state.queue.findIndex((item) => item.uuid === state.current?.uuid)
 
   return {
@@ -249,7 +304,8 @@ const reduceMode = (state, { data: { mode } }) => {
   }
 }
 
-const reduceShuffle = (state, { data: { on } }) => {
+// Changes the queue around the song at `at`, which plays on.
+const rearrange = (state, change) => {
   // A queue restored at startup has a playIndex too, but nobody asked to play it yet.
   const pending = state.playIndex != null && state.autoPlay !== false
   const playing = state.queue.findIndex(
@@ -261,17 +317,53 @@ const reduceShuffle = (state, { data: { on } }) => {
       ? playing
       : (state.savedPlayIndex ?? -1)
   const uuid = state.queue[at]?.uuid
-  const queue = on ? shuffleQueue(state.queue, at) : unshuffleQueue(state.queue)
+  const queue = change(state.queue, at)
   const index = uuid ? queue.findIndex((item) => item.uuid === uuid) : -1
   return {
     ...state,
-    shuffled: on,
     queue,
     clear: true,
     playIndex: pending ? index : undefined,
     savedPlayIndex: pending ? state.savedPlayIndex : index,
   }
 }
+
+// Leaves out the songs of `tag` that are still to come.
+const without = (queue, at, tag) =>
+  queue.filter((item, i) => item.tag !== tag || i <= at)
+
+const reduceShuffle = (state, { data: { on } }) => ({
+  ...rearrange(state, (queue, at) =>
+    // What another device's smart shuffle added leaves with it.
+    on ? shuffleQueue(queue, at) : unshuffleQueue(without(queue, at, 'smart')),
+  ),
+  shuffled: on,
+})
+
+const reduceEndless = (state, { data: { on } }) => {
+  const drops = !on && state.queue.some((item) => item.tag === 'endless')
+  return {
+    ...(drops
+      ? rearrange(state, (queue, at) => without(queue, at, 'endless'))
+      : state),
+    endless: on,
+  }
+}
+
+const reduceFillSongs = (state, { data: songs }) =>
+  rearrange(state, (queue, at) =>
+    queue
+      .filter((i, n) => !i.bare || songs[i.trackId] !== null || n === at)
+      .map((item) => {
+        if (!item.bare || songs[item.trackId] === undefined) return item
+        const { bare, ...known } = item
+        const song = songs[item.trackId]
+        if (!song) return known
+        // The identity and the source stay, or the player restarts the song.
+        const same = { uuid: item.uuid, musicSrc: item.musicSrc }
+        return { ...known, ...mapToAudioLists(song), ...same }
+      }),
+  )
 
 export const playerReducer = (previousState = initialState, payload) => {
   const { type } = payload
@@ -280,6 +372,14 @@ export const playerReducer = (previousState = initialState, payload) => {
       return reduceClearQueue(previousState)
     case PLAYER_PLAY_TRACKS:
       return reducePlayTracks(previousState, payload)
+    case PLAYER_LOAD_QUEUE:
+      return reduceLoadQueue(previousState, payload)
+    case PLAYER_FILL_SONGS:
+      return reduceFillSongs(previousState, payload)
+    case PLAYER_SET_ENDLESS:
+      return reduceEndless(previousState, payload)
+    case PLAYER_GO_ON:
+      return reduceGoOn(previousState, payload)
     case PLAYER_SET_TRACK:
       return reduceSetTrack(previousState, payload)
     case PLAYER_ADD_TRACKS:

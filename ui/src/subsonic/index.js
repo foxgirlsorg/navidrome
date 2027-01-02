@@ -139,6 +139,11 @@ const getSimilarSongs2 = (id, count = 100) => {
   return httpClient(url('getSimilarSongs2', id, { count }))
 }
 
+// Needs a plugin that compares songs by their sound, as AudioMuse-AI does.
+const getSonicSimilarTracks = (id, count = 100) => {
+  return httpClient(url('getSonicSimilarTracks', id, { count }))
+}
+
 // This fork's list of artists never to play unasked.
 const blockedArtists = async (command, options) => {
   const { json } = await httpClient(url(command, null, options))
@@ -204,5 +209,6 @@ export default {
   getBlockedArtists,
   setArtistBlocked,
   getSimilarSongs2,
+  getSonicSimilarTracks,
   getTranscodeDecision,
 }

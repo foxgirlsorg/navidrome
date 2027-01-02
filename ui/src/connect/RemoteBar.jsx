@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNotify, useTranslate } from 'react-admin'
 import { Button, IconButton, Slider, Typography } from '@material-ui/core'
@@ -11,8 +17,9 @@ import SkipPreviousIcon from '@material-ui/icons/SkipPrevious'
 import subsonic from '../subsonic'
 import { formatDuration } from '../utils'
 import { sendCommand } from './client'
-import { positionNow } from './logic'
+import { isOn, positionNow, shownQueue } from './logic'
 import { connectUi } from './reducer'
+import { numbered } from './shared'
 import Bar from '../playerbar/Bar'
 import Lyrics from '../playerbar/Lyrics'
 import SidePanel, { RemoteQueue } from '../playerbar/SidePanel'
@@ -66,7 +73,8 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
   const translate = useTranslate()
   const notify = useNotify()
   const dispatch = useDispatch()
-  const receivedAt = useSelector((s) => s.connect.receivedAt)
+  const connect = useSelector((s) => s.connect)
+  const { active, receivedAt, shared } = connect
   const state = session ? session.state : remote.state
   const age = session ? session.age : remote.age
   const [now, setNow] = useState(Date.now())
@@ -79,38 +87,49 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
 
   const target = session ? 'session' : remote.id
   const send = (command, to = target) =>
-    sendCommand(to, command).catch(() =>
+    sendCommand(to, numbered(connect, to, command)).catch(() =>
       notify('connect.unreachable', 'warning'),
     )
   const setVolume = (v) => send({ action: 'volume', volume: v }, remote.id)
   const canControl = !session || session.guestControl
   const canEdit = !!state?.edit && (!session || session.guestQueue)
   const canJump = session ? canControl && !!state?.jump : true
+  const on = isOn(state)
+  const { queue, keys, index, from } = useMemo(
+    () => shownQueue({ active, shared }, session || remote),
+    [active, remote, session, shared],
+  )
+  // How the other device finds a row of the part that is shown.
+  const rowAt = (i) => ({
+    index: (from || 0) + i,
+    entry: keys?.[i],
+    songId: queue[i],
+  })
   // Behind a ref, so the memoized queue does not redraw with every tick.
   const jumpRef = useRef()
-  jumpRef.current = (index) =>
+  jumpRef.current = (i) =>
     send(
       state.jump
-        ? { action: 'jump', index, songId: state.queue[index] }
+        ? { action: 'jump', ...rowAt(i) }
         : {
             action: 'transfer',
-            queue: state.queue,
-            index,
+            queue,
+            index: i,
             position: 0,
             playing: true,
             shuffle: state.shuffle,
             repeat: state.repeat,
           },
     )
-  const onJump = useCallback((index) => jumpRef.current(index), [])
+  const onJump = useCallback((i) => jumpRef.current(i), [])
   const editRef = useRef()
-  editRef.current = (action, index, to) =>
-    send({ action, index, songId: state.queue[index], to })
+  editRef.current = (action, i, to) =>
+    send({ action, ...rowAt(i), ...(to >= 0 && { to: (from || 0) + to }) })
   const onRemove = useCallback((i) => editRef.current('remove', i), [])
   const onMove = useCallback((i, to) => editRef.current('move', i, to), [])
   const position = drag ?? positionNow(state, age, receivedAt, now)
   const playerBar = usePlayerBar()
-  const { side, fullscreen } = useSelector((s) => s.connect)
+  const { side, fullscreen } = connect
   const where = remote
     ? translate('connect.playingOn', { device: remote.name })
     : translate('connect.inSession', { user: session.host })
@@ -118,9 +137,9 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
   if (playerBar) {
     const seek = (s) => send({ action: 'seek', position: s })
     const transport = {
-      playing: !!state?.playing,
+      playing: on,
       disabled: !canControl || !state,
-      onToggle: () => send({ action: state.playing ? 'pause' : 'play' }),
+      onToggle: () => send({ action: on ? 'pause' : 'play' }),
       onPrev: () => send({ action: 'prev' }),
       onNext: () => send({ action: 'next' }),
       ...(!session &&
@@ -132,7 +151,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             send({ action: 'repeat', repeat: nextRepeat(state.repeat) }),
         }),
     }
-    const hasQueue = state?.queue?.length > 0
+    const hasQueue = queue.length > 0
     const title = state?.title || translate('connect.waiting')
     const cover = (size) =>
       state?.songId &&
@@ -178,8 +197,8 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
               hasQueue && (
                 <RemoteQueue
                   key={target}
-                  queue={state.queue}
-                  index={state.index || 0}
+                  queue={queue}
+                  index={index}
                   onJump={canJump ? onJump : undefined}
                   onRemove={canEdit ? onRemove : undefined}
                   onMove={canEdit ? onMove : undefined}
@@ -253,13 +272,11 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           </IconButton>
           <IconButton
             aria-label={translate(
-              state.playing
-                ? 'player.clickToPauseText'
-                : 'player.clickToPlayText',
+              on ? 'player.clickToPauseText' : 'player.clickToPlayText',
             )}
-            onClick={() => send({ action: state.playing ? 'pause' : 'play' })}
+            onClick={() => send({ action: on ? 'pause' : 'play' })}
           >
-            {state.playing ? <PauseIcon /> : <PlayArrowIcon />}
+            {on ? <PauseIcon /> : <PlayArrowIcon />}
           </IconButton>
           <IconButton
             aria-label={translate('player.nextTrackText')}

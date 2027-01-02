@@ -30,6 +30,7 @@ import PlayerToolbar from './PlayerToolbar'
 import ConnectAgent from '../connect/ConnectAgent'
 import { useLoadBlocked } from '../blocked/useBlocked'
 import { usePruneQueue } from '../blocked/usePruneQueue'
+import { useEndless } from '../playerbar/endless'
 import LocalPlayer from '../playerbar/LocalPlayer'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
 import { sendNotification } from '../utils'
@@ -69,6 +70,8 @@ const PlayerInstance = () => {
   const playerBar = usePlayerBar()
   useLoadBlocked(authenticated)
   usePruneQueue(playerRef)
+  // The classic layout has no button to turn it off.
+  useEndless(authenticated && playerBar)
   const remoteShown = useSelector((s) => !!s.connect?.barVisible)
 
   // Keep a ref to playerState so the mount effect can read the latest value

@@ -1025,6 +1025,7 @@
     "queue": "Queue",
     "noLyrics": "No lyrics for this song",
     "shuffle": "Shuffle",
+    "endless": "Go on with similar songs",
     "repeat": "Repeat",
     "mute": "Mute",
     "fullscreen": "Full screen",

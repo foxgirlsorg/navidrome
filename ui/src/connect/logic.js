@@ -1,6 +1,8 @@
-import { playTracks } from '../actions/player'
+import { SHARED_LIMIT, queueOf } from './shared'
 
 export const QUEUE_LIMIT = 500
+const QUEUE_PAST = 50
+const SHARED_PAST = 1000
 
 export const deviceName = (ua) => {
   const browser =
@@ -21,6 +23,9 @@ export const deviceName = (ua) => {
   return os ? `${browser} on ${os}` : browser
 }
 
+// Whether a device plays, or only waits for data.
+export const isOn = (state) => !!state?.playing || !!state?.held
+
 // Where a reported position is now. `age` is how old the report was on arrival.
 export const positionNow = (state, age, receivedAt, now) => {
   if (!state) return 0
@@ -29,15 +34,39 @@ export const positionNow = (state, age, receivedAt, now) => {
   return state.duration ? Math.min(position, state.duration) : position
 }
 
+export const windowStart = (size, at, limit = QUEUE_LIMIT, past = QUEUE_PAST) =>
+  Math.max(0, Math.min(at - past, size - limit))
+
 // The songs another device is told about, and where that window starts.
-const songWindow = (queue, uuid) => {
+const songWindow = (queue, uuid, whole) => {
   const songs = queue.filter((item) => !item.isRadio)
   const at = Math.max(
     0,
     songs.findIndex((item) => item.uuid === uuid),
   )
-  const from = Math.max(0, Math.min(at - 50, songs.length - QUEUE_LIMIT))
+  const from = whole
+    ? windowStart(songs.length, at, SHARED_LIMIT, SHARED_PAST)
+    : windowStart(songs.length, at)
   return { songs, at, from }
+}
+
+const keyOf = (item) => item.key || item.uuid
+
+// The whole queue as the server keeps it. A song played next is an ordinary one once it played.
+export const sharedQueue = (queue, uuid) => {
+  const { songs, at, from } = songWindow(queue, uuid, true)
+  return {
+    entries: songs.slice(from, from + SHARED_LIMIT).map((item, i) => {
+      const tag = item.tag === 'next' && from + i <= at ? '' : item.tag
+      return {
+        key: keyOf(item),
+        id: item.trackId,
+        order: item.position ?? from + i,
+        ...(tag && { tag }),
+      }
+    }),
+    index: at - from,
+  }
 }
 
 // The queue to hand to another device, cut around the current song.
@@ -64,22 +93,74 @@ export const jumpTarget = (queue, reported, index = 0, songId) => {
   return best === undefined ? -1 : queue.indexOf(songs[best])
 }
 
+// The queue position of the song that a command from another device is about.
+export const commandTarget = (queue, reported, { entry, index, songId }) =>
+  entry
+    ? queue.findIndex((item) => keyOf(item) === entry)
+    : jumpTarget(queue, reported, index, songId)
+
 // The place in the whole queue that `to` in the window last reported means.
-export const moveTarget = (queue, reported, to = 0) => {
-  const { songs, from } = songWindow(queue, reported)
+export const moveTarget = (queue, reported, to = 0, whole = false) => {
+  const { songs, from } = songWindow(queue, reported, whole)
   const at = Math.max(0, Math.min(from + to, songs.length - 1))
   return songs.length ? queue.indexOf(songs[at]) : -1
 }
 
-// Loads a transferred queue in the order given. `shuffled` is this device's setting, kept when
-// the sender does not tell its own.
-export const transferAction = (songs, { queue, index, shuffle }, shuffled) => {
-  const action = {
-    ...playTracks(songs, queue, queue[index || 0]),
-    keepAll: true,
+// The queue that a transfer brings, whole or as the ids of version 1.
+export const handedQueue = ({ entries, entry, queue, index = 0 }) => {
+  if (!entries?.length) {
+    return { entries: (queue || []).map((id, order) => ({ id, order })), index }
   }
-  if (shuffle ?? shuffled) action.unshuffled = Object.keys(action.data)
-  return action
+  const at = entries.findIndex((e) => e.key === entry)
+  return { entries, index: at < 0 ? index : at }
+}
+
+// A transfer as the target understands it: version 1 only takes the ids around the current song.
+export const handOver = ({ entries, index, source, ...rest }, protocol) => {
+  const command = { action: 'transfer', ...rest }
+  if (!entries) return { ...command, index }
+  if (protocol >= 2) {
+    return { ...command, entries, entry: entries[index].key, index, source }
+  }
+  const from = windowStart(entries.length, index)
+  return {
+    ...command,
+    queue: entries.slice(from, from + QUEUE_LIMIT).map((e) => e.id),
+    index: index - from,
+  }
+}
+
+// What another device plays, to go on with it elsewhere.
+export const playbackOf = (connect, device, now) => {
+  const { state, age } = device
+  const whole = queueOf(connect, device)
+  return {
+    ...(whole
+      ? { entries: whole.entries, index: whole.at, source: whole.source }
+      : { queue: state.queue, index: state.index || 0 }),
+    songId: state.songId,
+    shuffle: state.shuffle,
+    smart: state.smart,
+    repeat: state.repeat,
+    playing: isOn(state),
+    position: positionNow(state, age, connect.receivedAt, now),
+  }
+}
+
+// The part of another device's queue to show. `from` is where it starts in the whole one.
+export const shownQueue = (connect, device) => {
+  const whole = queueOf(connect, device)
+  if (!whole) {
+    return { queue: device.state?.queue || [], index: device.state?.index || 0 }
+  }
+  const from = windowStart(whole.entries.length, whole.at)
+  const part = whole.entries.slice(from, from + QUEUE_LIMIT)
+  return {
+    queue: part.map((e) => e.id),
+    keys: part.map((e) => e.key),
+    index: whole.at - from,
+    from,
+  }
 }
 
 // The session that the shown device follows, whose host is then the one to control.
@@ -95,7 +176,7 @@ export const followedSession = ({ session, accountSession }, remote) =>
 // Whose queue a song added here goes to: null for this device's own, else where to send it and
 // whether that takes changes.
 export const queueTarget = (connect, me) => {
-  const { session, devices, chosen, barVisible } = connect
+  const { session, devices, shown, barVisible } = connect
   if (session && !session.isHost) {
     return {
       target: 'session',
@@ -103,7 +184,7 @@ export const queueTarget = (connect, me) => {
     }
   }
   const remote =
-    barVisible && chosen !== me && devices.find((d) => d.id === chosen)
+    barVisible && shown !== me && devices.find((d) => d.id === shown)
   if (!remote) return null
   const followed = followedSession(connect, remote)
   if (followed) {
@@ -115,11 +196,13 @@ export const queueTarget = (connect, me) => {
   return { target: remote.id, allowed: !!remote.state?.edit }
 }
 
-// The other device to show controls for: the chosen one, else whichever plays.
-export const remoteDevice = (devices, me, chosen, localPlaying) => {
+// The other device to show controls for: the chosen one, else the main one, else whichever plays.
+export const remoteDevice = (devices, me, chosen, localPlaying, main) => {
   if (localPlaying) return undefined
   const others = devices.filter((d) => d.id !== me && d.state?.songId)
   return (
-    others.find((d) => d.id === chosen) || others.find((d) => d.state.playing)
+    others.find((d) => d.id === chosen) ||
+    others.find((d) => d.id === main) ||
+    others.find((d) => isOn(d.state))
   )
 }
