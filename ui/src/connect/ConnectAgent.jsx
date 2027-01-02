@@ -3,7 +3,7 @@ import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useDataProvider, useNotify } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
 import { playTracks, setShuffle } from '../actions'
-import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
+import { getLayoutPreference, getAccentColor } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
 import { deviceId, eventsUrl, sendCommand, sendState } from './client'
@@ -331,7 +331,7 @@ const ConnectAgent = ({ audioInstance }) => {
       createMuiTheme(
         getLayoutPreference() === 'classic'
           ? appTheme
-          : spotifyTheme(getShellAccent()),
+          : spotifyTheme(getAccentColor()),
       ),
     [appTheme],
   )

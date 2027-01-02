@@ -33,7 +33,7 @@ const HEADING_MAX = 120
 const FOOTER_MAX = 300
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
-const DEFAULT_ACCENT = '#1ed760'
+const DEFAULT_ACCENT = '#de6161'
 const ASSET_SLOTS = ['share_logo', 'share_background']
 const DEVICES = ['desktop', 'mobile']
 const FIELD_FALLBACKS = {
@@ -184,13 +184,10 @@ const SharePage = () => {
     translate(`siteconfig.sharePage.fields.${field}`, FIELD_FALLBACKS[field])
 
   // The preview shows what the form holds now, with the same fallbacks the
-  // server applies: the site accent, and no background colour when it is invalid
-  const siteAccent = HEX_COLOR.test(branding?.accentColor || '')
-    ? branding.accentColor
-    : DEFAULT_ACCENT
+  // server applies: the app accent, and no background colour when it is invalid
   const accent = HEX_COLOR.test(form.shareAccent)
     ? form.shareAccent
-    : siteAccent
+    : DEFAULT_ACCENT
   const previewStyle = {
     accent,
     background: HEX_COLOR.test(form.shareBackground)
@@ -313,7 +310,7 @@ const SharePage = () => {
         <div className={classes.layout}>
           <div>
             <div className={classes.fields}>
-              {renderColorField('shareAccent', siteAccent, siteAccent)}
+              {renderColorField('shareAccent', DEFAULT_ACCENT, DEFAULT_ACCENT)}
               {renderColorField('shareBackground', null, '')}
               <TextField
                 fullWidth

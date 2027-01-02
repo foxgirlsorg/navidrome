@@ -93,7 +93,7 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share, logins *pl
 			"extAuthLogoutURL":          conf.Server().ExtAuth.LogoutURL,
 			"authProviders":             siteconfig.PublicProviders(),
 			"siteName":                  branding.Name(),
-			"accentColor":               branding.Accent(),
+			"accentColor":               siteconfig.AccentColor,
 			"defaultLayout":             branding.Layout(),
 			"brandingAssets":            siteconfig.AssetURLs(),
 			"shareStyle":                branding.ShareStyle(),
@@ -123,14 +123,10 @@ func serveIndex(ds model.DataStore, fs fs.FS, shareInfo *model.Share, logins *pl
 		}
 
 		log.Debug("UI configuration", "appConfig", appConfig)
-		version := consts.Version
-		if version != "dev" {
-			version = "v" + version
-		}
 		data := map[string]any{
-			"AppConfig": string(appConfigJson),
-			"Version":   version,
-			"SiteName":  branding.Name(),
+			"AppConfig":       string(appConfigJson),
+			"SiteName":        branding.Name(),
+			"SiteDescription": branding.Desc(),
 		}
 		addShareData(r, data, shareInfo)
 

@@ -70,13 +70,6 @@ func serveManifest(w http.ResponseWriter) {
 			i["type"] = a.ContentType
 		}
 	}
-	theme, bg := b.ThemeColor, b.BackgroundColor
-	if theme == "" {
-		theme = "blue"
-	}
-	if bg == "" {
-		bg = "white"
-	}
 	m := map[string]any{
 		"name":             b.Name(),
 		"short_name":       b.Short(),
@@ -84,8 +77,8 @@ func serveManifest(w http.ResponseWriter) {
 		"categories":       []string{"music", "entertainment"},
 		"display":          "standalone",
 		"start_url":        "./",
-		"background_color": bg,
-		"theme_color":      theme,
+		"background_color": siteconfig.GroundColor,
+		"theme_color":      siteconfig.GroundColor,
 		"icons":            icons,
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")

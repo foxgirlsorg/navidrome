@@ -12,6 +12,7 @@ import (
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
+	"github.com/navidrome/navidrome/core/siteconfig"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/persistence"
@@ -37,6 +38,22 @@ var _ = Describe("serveIndex", func() {
 
 		config := extractAppConfig(w.Body.String())
 		Expect(config).To(HaveKeyWithValue("firstTime", true))
+	})
+
+	It("puts the site name in the page title, description and link preview", func() {
+		DeferCleanup(conf.SnapshotConfig())
+		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Fox Tunes"})).To(Succeed())
+		r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/index.html", nil)
+		w := httptest.NewRecorder()
+
+		serveIndex(ds, os.DirFS("ui"), nil, nil)(w, r)
+
+		body := w.Body.String()
+		Expect(body).To(ContainSubstring("<title>Fox Tunes</title>"))
+		Expect(body).To(ContainSubstring(`content="Fox Tunes, `))
+		Expect(body).To(ContainSubstring(`<meta property="og:site_name" content="Fox Tunes">`))
+		Expect(body).ToNot(ContainSubstring("Navidrome"))
 	})
 
 	It("sets firstTime = false when User table is not empty", func() {

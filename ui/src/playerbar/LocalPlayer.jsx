@@ -11,7 +11,7 @@ import FavoriteIcon from '@material-ui/icons/Favorite'
 import { useSleepTimer } from './useSleepTimer'
 import { useToggleLove } from '../common'
 import config from '../config'
-import { getShellAccent } from '../layout/layoutPreference'
+import { getAccentColor } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import { HeartIcon } from '../shell/icons'
 import subsonic from '../subsonic'
@@ -179,7 +179,7 @@ const LocalPlayer = ({ audioInstance: audio, playerRef }) => {
 // It sits inside the old player's theme, so it brings the layout's own.
 const Themed = (props) => {
   const theme = useMemo(
-    () => createMuiTheme(spotifyTheme(getShellAccent())),
+    () => createMuiTheme(spotifyTheme(getAccentColor())),
     [],
   )
   return (

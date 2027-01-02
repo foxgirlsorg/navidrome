@@ -21,22 +21,20 @@ var _ = Describe("branding", func() {
 
 	It("falls back to defaults and validates input", func() {
 		Expect(siteconfig.GetBranding().Name()).To(Equal("Navidrome"))
-		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Fox Tunes", ThemeColor: "#ff8800"})).To(Succeed())
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: "Fox Tunes"})).To(Succeed())
 		b := siteconfig.GetBranding()
 		Expect(b.Name()).To(Equal("Fox Tunes"))
 		Expect(b.Short()).To(Equal("Fox Tunes"))
-		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ThemeColor: "red; x"})).ToNot(Succeed())
+		Expect(b.Desc()).To(HavePrefix("Fox Tunes, "))
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{SiteName: strings.Repeat("a", 65)})).ToNot(Succeed())
 	})
 
-	It("validates layout and accent, with defaults", func() {
+	It("validates layout, with a default", func() {
 		b := siteconfig.GetBranding()
-		Expect(b.Accent()).To(Equal("#1ed760"))
 		Expect(b.Layout()).To(Equal("spotify"))
 		Expect(siteconfig.UpdateBranding(siteconfig.Branding{DefaultLayout: "grid"})).ToNot(Succeed())
-		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "pink"})).ToNot(Succeed())
-		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "#ff4d8d", DefaultLayout: "classic"})).To(Succeed())
+		Expect(siteconfig.UpdateBranding(siteconfig.Branding{DefaultLayout: "classic"})).To(Succeed())
 		Expect(siteconfig.GetBranding().Layout()).To(Equal("classic"))
-		Expect(siteconfig.GetBranding().Accent()).To(Equal("#ff4d8d"))
 	})
 
 	It("stores, serves and removes uploaded images", func() {
@@ -124,9 +122,8 @@ var _ = Describe("Share page style", func() {
 		conf.Update(func(o *conf.Options) { o.DataFolder = conf.NewDir(GinkgoT().TempDir()) })
 	})
 
-	It("falls back to the site accent and rejects bad colors", func() {
-		Expect(siteconfig.UpdateBranding(siteconfig.Branding{AccentColor: "#112233"})).To(Succeed())
-		Expect(siteconfig.GetBranding().ShareStyle()["accent"]).To(Equal("#112233"))
+	It("falls back to the app accent and rejects bad colors", func() {
+		Expect(siteconfig.GetBranding().ShareStyle()["accent"]).To(Equal(siteconfig.AccentColor))
 		Expect(siteconfig.UpdateBranding(siteconfig.Branding{ShareAccent: "#aabbcc", ShareHeading: "Hi"})).To(Succeed())
 		st := siteconfig.GetBranding().ShareStyle()
 		Expect(st["accent"]).To(Equal("#aabbcc"))

@@ -10,7 +10,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import { useMediaQuery } from '@material-ui/core'
 import spotifyTheme, { accentInk, shellTokens } from '../themes/spotifyLayout'
 import spotifyStyles from '../layout/spotifyStyles'
-import { getShellAccent } from '../layout/layoutPreference'
+import { getAccentColor } from '../layout/layoutPreference'
 import { useSearchRefocus } from '../common'
 import config from '../config'
 import authProvider from '../authProvider'
@@ -28,7 +28,7 @@ import { BAR_HEIGHT, PHONE_BAR_HEIGHT, TABS_HEIGHT } from '../playerbar/Bar'
 import { SIDE_WIDTH } from '../playerbar/SidePanel'
 import { usePlayerBar } from '../playerbar/usePlayerBar'
 
-const accent = getShellAccent()
+const accent = getAccentColor()
 const GAP = 8
 
 const useStyles = makeStyles((theme) => ({

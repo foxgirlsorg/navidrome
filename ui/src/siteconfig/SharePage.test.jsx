@@ -30,8 +30,7 @@ vi.mock('navidrome-music-player', () => ({
 }))
 
 const branding = {
-  siteName: 'Navidrome',
-  accentColor: '#123456',
+  siteName: 'Fox Tunes',
   shareHeading: 'Old heading',
   shareFooter: '',
   shareAccent: '',
@@ -121,7 +120,7 @@ describe('SharePage', () => {
       httpClient.mock.calls.find((call) => call[1]?.method === 'PUT')[1].body,
     )
     expect(body.loginCss).toBe('body { color: red; }')
-    expect(body.accentColor).toBe('#123456')
+    expect(body.siteName).toBe('Fox Tunes')
     expect(body.shareHeading).toBe('New heading')
   })
 })

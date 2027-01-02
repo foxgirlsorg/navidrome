@@ -61,13 +61,12 @@ function manifest() {
   return {
     name: 'Navidrome',
     short_name: 'Navidrome',
-    description:
-      'Navidrome, an open source web-based music collection server and streamer',
+    description: 'Navidrome, a web-based music collection server and streamer',
     categories: ['music', 'entertainment'],
     display: 'standalone',
     start_url: './',
-    background_color: 'white',
-    theme_color: 'blue',
+    background_color: '#0e0d0c',
+    theme_color: '#0e0d0c',
     icons: [
       {
         src: './android-chrome-192x192.png',
