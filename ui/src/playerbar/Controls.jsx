@@ -7,7 +7,12 @@ import PauseIcon from '@material-ui/icons/Pause'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import SkipNextIcon from '@material-ui/icons/SkipNext'
 import SkipPreviousIcon from '@material-ui/icons/SkipPrevious'
-import { RepeatIcon, RepeatOneIcon, ShuffleIcon } from '../shell/icons'
+import {
+  RepeatIcon,
+  RepeatOneIcon,
+  ShuffleIcon,
+  SmartShuffleIcon,
+} from '../shell/icons'
 import { shellTokens } from '../themes/spotifyLayout'
 import { clock } from './lines'
 
@@ -98,6 +103,7 @@ export const Transport = ({
   onPrev,
   onNext,
   shuffle,
+  smart,
   onShuffle,
   repeat,
   onRepeat,
@@ -122,9 +128,13 @@ export const Transport = ({
     <div className={clsx(classes.transport, large && classes.large)}>
       {onShuffle &&
         button(
-          'connect.shuffle',
+          shuffle && smart ? 'connect.smartShuffle' : 'connect.shuffle',
           onShuffle,
-          <ShuffleIcon fontSize="small" />,
+          shuffle && smart ? (
+            <SmartShuffleIcon fontSize="small" />
+          ) : (
+            <ShuffleIcon fontSize="small" />
+          ),
           shuffle && classes.on,
           !!shuffle,
         )}

@@ -8,6 +8,7 @@ import {
   fillSongs,
   loadQueue,
   playNext,
+  setEndless,
   setShuffle,
 } from '../actions'
 import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
@@ -57,7 +58,7 @@ const RETRY_MS = 3000
 // A shorter pause is a change of songs, not a new start.
 const RESUME_MS = 3000
 
-// The classic layout has no shuffle or repeat buttons to report or hand over.
+// The classic layout has no buttons for the modes, so it does not report or hand them over.
 const modesOf = (player) =>
   getLayoutPreference() === 'classic'
     ? {}
@@ -152,6 +153,7 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       jump: true,
       edit: true,
       ...modesOf(player),
+      ...(getLayoutPreference() !== 'classic' && { endless: !!player.endless }),
     })
   }, [share, store])
 
@@ -376,6 +378,7 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       if (cmd.action === 'transfer') return load(cmd)
       if (cmd.action === 'shuffle') return dispatch(setShuffle(!!cmd.shuffle))
       if (cmd.action === 'repeat') return dispatch(setRepeat(cmd.repeat))
+      if (cmd.action === 'endless') return dispatch(setEndless(!!cmd.endless))
       if (['add', 'remove', 'move'].includes(cmd.action)) return edit(cmd)
       if (!audio) return
       if (cmd.action === 'jump') jump(cmd)
@@ -473,12 +476,13 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
   const currentUuid = useSelector((s) => s.player.current?.uuid)
   const mode = useSelector((s) => s.player.mode)
   const shuffled = useSelector((s) => s.player.shuffled)
+  const endless = useSelector((s) => s.player.endless)
   const queue = useSelector((s) => s.player.queue)
   useEffect(() => {
     if (!currentUuid) return
     const timer = setTimeout(report, 300)
     return () => clearTimeout(timer)
-  }, [currentUuid, mode, queue, shuffled, report])
+  }, [currentUuid, endless, mode, queue, shuffled, report])
   useEffect(() => {
     fill()
   }, [currentUuid, fill])

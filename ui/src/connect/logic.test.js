@@ -5,6 +5,7 @@ import {
   handedQueue,
   jumpTarget,
   moveTarget,
+  nextShuffle,
   positionNow,
   queueTarget,
   queueWindow,
@@ -94,6 +95,19 @@ describe('connect logic', () => {
     expect(jumpTarget(queue, 'u0', 1, 'a')).toBe(0)
     expect(jumpTarget(queue, 'u0', undefined, 'c')).toBe(2)
     expect(jumpTarget(queue, 'u0', 1, 'gone')).toBe(-1)
+  })
+
+  it('goes round the kinds of shuffle that the device offers', () => {
+    const action = 'shuffle'
+    const on = { action, shuffle: true, smart: false }
+    const smart = { action, shuffle: true, smart: true }
+    const off = { action, shuffle: false, smart: false }
+    expect(nextShuffle(off)).toEqual(on)
+    expect(nextShuffle(on)).toEqual(smart)
+    expect(nextShuffle(smart)).toEqual(off)
+
+    expect(nextShuffle({ shuffle: false })).toEqual({ action, shuffle: true })
+    expect(nextShuffle({ shuffle: true })).toEqual({ action, shuffle: false })
   })
 
   it('shows the playing device only while this one is quiet', () => {

@@ -156,6 +156,35 @@ const QueueRow = ({
   </ButtonBase>
 )
 
+const ModeButton = ({ label, on, Icon, disabled, onClick }) => {
+  const classes = useStyles()
+  const translate = useTranslate()
+  return (
+    <IconButton
+      size="small"
+      className={clsx(classes.mode, on && classes.modeOn)}
+      aria-label={translate(label)}
+      aria-pressed={!!on}
+      title={translate(label)}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon style={{ fontSize: 17 }} />
+    </IconButton>
+  )
+}
+
+// A queue that repeats never comes to its end.
+const EndlessButton = ({ on, repeats, onClick }) => (
+  <ModeButton
+    label="connect.endless"
+    on={on}
+    Icon={RadioIcon}
+    disabled={repeats}
+    onClick={onClick}
+  />
+)
+
 export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
   const classes = useStyles()
   const translate = useTranslate()
@@ -168,19 +197,6 @@ export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
   const radio = useSelector((s) => !!s.player.current?.isRadio)
   const dragged = useRef(null)
   const isBlocked = useIsBlocked()
-  const toggle = (label, on, action, Icon, disabled) => (
-    <IconButton
-      size="small"
-      className={clsx(classes.mode, on && classes.modeOn)}
-      aria-label={translate(label)}
-      aria-pressed={!!on}
-      title={translate(label)}
-      disabled={disabled}
-      onClick={() => dispatch(action())}
-    >
-      <Icon style={{ fontSize: 17 }} />
-    </IconButton>
-  )
   const at = Math.max(
     0,
     queue.findIndex((item) => item.uuid === uuid),
@@ -200,27 +216,25 @@ export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
           })}
         </span>
         <SleepTimer className={classes.timer} onClassName={classes.modeOn} />
-        {!radio &&
-          toggle(
-            'connect.endless',
-            endless,
-            () => setEndless(!endless),
-            RadioIcon,
-            // A queue that repeats never comes to its end.
-            repeatOf(mode) === 'all',
-          )}
-        {toggle(
-          'connect.shuffle',
-          shuffled,
-          () => setShuffle(!shuffled),
-          ShuffleIcon,
+        {!radio && (
+          <EndlessButton
+            on={endless}
+            repeats={repeatOf(mode) === 'all'}
+            onClick={() => dispatch(setEndless(!endless))}
+          />
         )}
-        {toggle(
-          'connect.repeat',
-          repeatOf(mode) !== 'off',
-          () => cycleRepeat(mode),
-          repeatOf(mode) === 'one' ? RepeatOneIcon : RepeatIcon,
-        )}
+        <ModeButton
+          label="connect.shuffle"
+          on={shuffled}
+          Icon={ShuffleIcon}
+          onClick={() => dispatch(setShuffle(!shuffled))}
+        />
+        <ModeButton
+          label="connect.repeat"
+          on={repeatOf(mode) !== 'off'}
+          Icon={repeatOf(mode) === 'one' ? RepeatOneIcon : RepeatIcon}
+          onClick={() => dispatch(cycleRepeat(mode))}
+        />
       </div>
       {queue.map((item, i) => {
         const current = item.uuid === uuid
@@ -273,6 +287,7 @@ LocalQueue.displayName = 'LocalQueue'
 // change is not allowed.
 export const RemoteQueue = memo((props) => {
   const { queue, index, onJump, onRemove, onMove } = props
+  const { endless, repeats, onEndless } = props
   const classes = useStyles()
   const translate = useTranslate()
   const dataProvider = useDataProvider()
@@ -302,6 +317,12 @@ export const RemoteQueue = memo((props) => {
 
   return (
     <div className={classes.list}>
+      {endless !== undefined && (
+        <div className={classes.summary}>
+          <span className={classes.count} />
+          <EndlessButton on={endless} repeats={repeats} onClick={onEndless} />
+        </div>
+      )}
       {queue.map((id, i) => {
         const song = songs[id]
         return (

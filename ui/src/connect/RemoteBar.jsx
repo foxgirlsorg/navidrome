@@ -17,7 +17,7 @@ import SkipPreviousIcon from '@material-ui/icons/SkipPrevious'
 import subsonic from '../subsonic'
 import { formatDuration } from '../utils'
 import { sendCommand } from './client'
-import { isOn, positionNow, shownQueue } from './logic'
+import { isOn, nextShuffle, positionNow, shownQueue } from './logic'
 import { connectUi } from './reducer'
 import { numbered } from './shared'
 import Bar from '../playerbar/Bar'
@@ -127,6 +127,11 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
     send({ action, ...rowAt(i), ...(to >= 0 && { to: (from || 0) + to }) })
   const onRemove = useCallback((i) => editRef.current('remove', i), [])
   const onMove = useCallback((i, to) => editRef.current('move', i, to), [])
+  // Missing where it cannot be changed, as in a session.
+  const endless = session ? undefined : state?.endless
+  const endlessRef = useRef()
+  endlessRef.current = () => send({ action: 'endless', endless: !endless })
+  const onEndless = useCallback(() => endlessRef.current(), [])
   const position = drag ?? positionNow(state, age, receivedAt, now)
   const playerBar = usePlayerBar()
   const { side, fullscreen } = connect
@@ -145,7 +150,8 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
       ...(!session &&
         state?.shuffle !== undefined && {
           shuffle: state.shuffle,
-          onShuffle: () => send({ action: 'shuffle', shuffle: !state.shuffle }),
+          smart: state.smart,
+          onShuffle: () => send(nextShuffle(state)),
           repeat: state.repeat,
           onRepeat: () =>
             send({ action: 'repeat', repeat: nextRepeat(state.repeat) }),
@@ -202,6 +208,9 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
                   onJump={canJump ? onJump : undefined}
                   onRemove={canEdit ? onRemove : undefined}
                   onMove={canEdit ? onMove : undefined}
+                  endless={endless}
+                  repeats={state?.repeat === 'all'}
+                  onEndless={onEndless}
                 />
               )
             }

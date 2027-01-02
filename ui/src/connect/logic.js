@@ -26,6 +26,17 @@ export const deviceName = (ua) => {
 // Whether a device plays, or only waits for data.
 export const isOn = (state) => !!state?.playing || !!state?.held
 
+// What a press of shuffle asks of a device: on, smart where it offers that, and off again.
+export const nextShuffle = ({ shuffle, smart }) => {
+  const offered = smart !== undefined
+  const on = !shuffle || (offered && !smart)
+  return {
+    action: 'shuffle',
+    shuffle: on,
+    ...(offered && { smart: !!shuffle && on }),
+  }
+}
+
 // Where a reported position is now. `age` is how old the report was on arrival.
 export const positionNow = (state, age, receivedAt, now) => {
   if (!state) return 0
