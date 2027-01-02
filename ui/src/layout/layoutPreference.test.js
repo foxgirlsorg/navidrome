@@ -6,7 +6,7 @@ import {
 } from './layoutPreference'
 
 vi.mock('../config', () => ({
-  default: { defaultLayout: 'spotify', accentColor: '#1ed760' },
+  default: { defaultLayout: 'spotify', accentColor: '#de6161' },
 }))
 
 describe('layoutPreference', () => {
@@ -56,28 +56,28 @@ describe('layoutPreference', () => {
   })
 
   describe('accent colour', () => {
-    it('falls back to the admin default when nothing is stored', () => {
-      expect(getAccentColor()).toBe('#1ed760')
+    it('falls back to the app default when nothing is stored', () => {
+      expect(getAccentColor()).toBe('#de6161')
     })
 
-    it('uses the local override over the admin default', () => {
+    it('uses the local override over the app default', () => {
       setAccentColor('#ff0000')
       expect(getAccentColor()).toBe('#ff0000')
     })
 
     it('ignores invalid stored values', () => {
       localStorage.setItem('accent', 'red')
-      expect(getAccentColor()).toBe('#1ed760')
+      expect(getAccentColor()).toBe('#de6161')
       setAccentColor('#abc')
       expect(localStorage.getItem('accent')).toBe('red')
-      expect(getAccentColor()).toBe('#1ed760')
+      expect(getAccentColor()).toBe('#de6161')
     })
 
-    it('resets to the admin default when set to empty', () => {
+    it('resets to the app default when set to empty', () => {
       setAccentColor('#ff0000')
       setAccentColor('')
       expect(localStorage.getItem('accent')).toBeNull()
-      expect(getAccentColor()).toBe('#1ed760')
+      expect(getAccentColor()).toBe('#de6161')
     })
   })
 })

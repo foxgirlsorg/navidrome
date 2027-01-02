@@ -798,14 +798,11 @@
     "saveError": "Could not save providers: %{error}",
     "loadError": "Could not load providers: %{error}",
     "branding": {
-      "description": "Change the site name, theme colours and images. Text changes take effect after reloading the page.",
+      "description": "Change the site name, default layout and images. Text changes take effect after reloading the page.",
       "fields": {
         "siteName": "Site name",
         "shortName": "Short name",
         "description": "Description",
-        "themeColor": "Theme colour",
-        "backgroundColor": "Background colour",
-        "accentColor": "Accent color",
         "defaultLayout": "Default layout"
       },
       "assets": {
@@ -845,7 +842,6 @@
         "spotify": "Spotify-style",
         "classic": "Classic"
       },
-      "accentPreview": "Accent preview",
       "sharePageHint": "The share page has its own settings: colours, text, custom CSS and images."
     },
     "sharePage": {

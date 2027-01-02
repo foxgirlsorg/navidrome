@@ -11,7 +11,7 @@ import {
   setEndless,
   setShuffle,
 } from '../actions'
-import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
+import { getLayoutPreference, getAccentColor } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
 import {
@@ -683,7 +683,7 @@ const ConnectAgent = ({ audioInstance, playerRef }) => {
       createMuiTheme(
         getLayoutPreference() === 'classic'
           ? appTheme
-          : spotifyTheme(getShellAccent()),
+          : spotifyTheme(getAccentColor()),
       ),
     [appTheme],
   )

@@ -42,13 +42,10 @@ type Asset struct {
 
 // Branding customises how the server presents itself. Empty text fields keep the built-in defaults.
 type Branding struct {
-	SiteName        string `json:"siteName,omitempty"`
-	ShortName       string `json:"shortName,omitempty"`
-	Description     string `json:"description,omitempty"`
-	ThemeColor      string `json:"themeColor,omitempty"`
-	BackgroundColor string `json:"backgroundColor,omitempty"`
-	// AccentColor drives the highlight colour of the Spotify-style layout.
-	AccentColor string `json:"accentColor,omitempty"`
+	SiteName string `json:"siteName,omitempty"`
+	// ShortName labels the icon of the installed app, where the full name may not fit.
+	ShortName   string `json:"shortName,omitempty"`
+	Description string `json:"description,omitempty"`
 	// DefaultLayout is "spotify" or "classic"; users can still pick their own.
 	DefaultLayout string `json:"defaultLayout,omitempty"`
 	// Share* style the public share page; empty values keep its defaults.
@@ -69,9 +66,12 @@ const (
 	LayoutSpotify = "spotify"
 	LayoutClassic = "classic"
 
-	DefaultAccentColor = "#1ed760"
-	DefaultSiteName    = "Navidrome"
-	DefaultDescription = "Navidrome, an open source web-based music collection server and streamer"
+	// AccentColor is the app's highlight colour; users can pick their own in Personal settings.
+	AccentColor = "#de6161"
+	// GroundColor is the app's page background.
+	GroundColor = "#0e0d0c"
+
+	DefaultSiteName = "Navidrome"
 )
 
 // Name is the configured site name or the default.
@@ -89,11 +89,12 @@ func (b Branding) Short() string {
 	return b.Name()
 }
 
+// Desc is the configured description or a default built from the site name.
 func (b Branding) Desc() string {
 	if b.Description != "" {
 		return b.Description
 	}
-	return DefaultDescription
+	return b.Name() + ", a web-based music collection server and streamer"
 }
 
 func GetBranding() Branding { return Get().Branding }
@@ -108,9 +109,9 @@ func UpdateBranding(b Branding) error {
 	if b.DefaultLayout != "" && b.DefaultLayout != LayoutSpotify && b.DefaultLayout != LayoutClassic {
 		return errors.New("default layout must be spotify or classic")
 	}
-	for _, c := range []string{b.ThemeColor, b.BackgroundColor, b.AccentColor, b.ShareAccent, b.ShareBackground} {
+	for _, c := range []string{b.ShareAccent, b.ShareBackground} {
 		if c != "" && !colorRegex.MatchString(c) {
-			return fmt.Errorf("invalid color %q, use a hex value like #5b5fd5", c)
+			return fmt.Errorf("invalid color %q, use a hex value like #de6161", c)
 		}
 	}
 	if len(b.SiteName) > 64 || len(b.ShortName) > 32 || len(b.Description) > 300 {
@@ -216,14 +217,6 @@ func AssetURLs() map[string]string {
 	return out
 }
 
-// Accent returns the configured accent colour or the default.
-func (b Branding) Accent() string {
-	if b.AccentColor != "" {
-		return b.AccentColor
-	}
-	return DefaultAccentColor
-}
-
 // Layout returns the layout new users start with.
 func (b Branding) Layout() string {
 	if b.DefaultLayout == LayoutClassic {
@@ -232,11 +225,11 @@ func (b Branding) Layout() string {
 	return LayoutSpotify
 }
 
-// ShareStyle is what the public share page reads; the accent falls back to the site accent.
+// ShareStyle is what the public share page reads; the accent falls back to the app accent.
 func (b Branding) ShareStyle() map[string]any {
 	accent := b.ShareAccent
 	if accent == "" {
-		accent = b.Accent()
+		accent = AccentColor
 	}
 	return map[string]any{
 		"accent":     accent,

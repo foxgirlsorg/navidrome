@@ -11,8 +11,7 @@ const descriptions = {
   libraries: 'Choose which folders Navidrome scans.',
   storage: 'Connect S3-compatible object storage for your music.',
   auth: 'Let people sign in with Google, GitHub, OIDC and map groups to admin.',
-  branding:
-    'Site name, logo, cover placeholders, accent colour and default layout.',
+  branding: 'Site name, logo, cover placeholders and default layout.',
   'share-page': 'Choose what people see when you share music with them.',
   plugins: 'Turn plugins on or off and change their settings.',
   settings: 'Every option normally set with environment variables.',

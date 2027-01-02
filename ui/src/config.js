@@ -21,7 +21,7 @@ const defaultConfig = {
   defaultTheme: 'Dark',
   defaultLanguage: '',
   defaultLayout: 'spotify',
-  accentColor: '#1ed760',
+  accentColor: '#de6161',
   defaultUIVolume: 100,
   uiSearchDebounceMs: 200,
   uiCoverArtSize: 600,
@@ -33,7 +33,7 @@ const defaultConfig = {
   enableSharing: true,
   shareURL: '',
   shareStyle: {
-    accent: '#1ed760',
+    accent: '#de6161',
     background: '',
     heading: '',
     footer: '',

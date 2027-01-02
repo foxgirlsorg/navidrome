@@ -4,9 +4,9 @@
     <meta charset="utf-8"/>
     <meta
             name="description"
-            content="Navidrome Music Server - {{.Version}}"
+            content="{{ .SiteDescription }}"
     />
-    <title>Navidrome</title>
+    <title>{{ .SiteName }}</title>
     <!-- The line below has to match appConfigRegex in server/serve_index_test.go -->
     <script>window.__APP_CONFIG__={{ .AppConfig }};</script>
 </head>

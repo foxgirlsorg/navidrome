@@ -11,7 +11,6 @@ import {
   Typography,
   makeStyles,
 } from '@material-ui/core'
-import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import SaveIcon from '@material-ui/icons/Save'
 // eslint-disable-next-line no-restricted-imports -- admin-only endpoints outside the data provider
 import httpClient from '../dataProvider/httpClient'
@@ -32,19 +31,12 @@ const ASSET_SLOTS = [
   'login_background',
 ]
 const TEXT_FIELDS = ['siteName', 'shortName', 'description']
-const COLOR_FIELDS = ['themeColor', 'backgroundColor', 'accentColor']
 const SELECT_FIELDS = ['defaultLayout']
-const FORM_FIELDS = [...TEXT_FIELDS, ...COLOR_FIELDS, ...SELECT_FIELDS]
-const HEX_COLOR = /^#[0-9a-f]{6}$/i
-const DEFAULT_ACCENT = '#1ed760'
-const COLOR_DEFAULTS = { accentColor: DEFAULT_ACCENT }
+const FORM_FIELDS = [...TEXT_FIELDS, ...SELECT_FIELDS]
 const FIELD_FALLBACKS = {
   siteName: { _: 'Site name' },
   shortName: { _: 'Short name' },
   description: { _: 'Description' },
-  themeColor: { _: 'Theme color' },
-  backgroundColor: { _: 'Background color' },
-  accentColor: { _: 'Accent color' },
   defaultLayout: { _: 'Default layout' },
 }
 const LAYOUT_OPTIONS = [
@@ -63,47 +55,6 @@ const useStyles = makeStyles((theme) => ({
     columnGap: theme.spacing(2),
   },
   wide: { gridColumn: '1 / -1' },
-  accentPreview: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: theme.spacing(2),
-    marginTop: theme.spacing(1),
-    marginBottom: theme.spacing(2),
-  },
-  accentChip: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    flexShrink: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accentTrack: {
-    width: 160,
-    maxWidth: '100%',
-    height: 3,
-    borderRadius: 2,
-    overflow: 'hidden',
-    background: theme.palette.divider,
-  },
-  accentFill: { width: '40%', height: '100%' },
-  colorRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-  },
-  colorInput: {
-    width: 48,
-    height: 40,
-    padding: 0,
-    border: 'none',
-    background: 'none',
-    cursor: 'pointer',
-    flexShrink: 0,
-    marginTop: theme.spacing(0.5),
-  },
   toolbar: {
     marginTop: theme.spacing(1),
     marginBottom: theme.spacing(3),
@@ -115,11 +66,6 @@ const useStyles = makeStyles((theme) => ({
     marginBottom: theme.spacing(2),
   },
 }))
-
-const isDarkColor = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-  return 0.299 * r + 0.587 * g + 0.114 * b < 128
-}
 
 const textValues = (branding = {}) =>
   FORM_FIELDS.reduce(
@@ -170,41 +116,6 @@ const Branding = () => {
 
   const setField = (field, value) =>
     setForm((values) => ({ ...values, [field]: value }))
-
-  // fallback: colour shown by the picker when the field is empty;
-  // placeholder: hint text shown in the field itself
-  const renderColorField = (field, fallback, placeholder) => {
-    const label = translate(
-      `siteconfig.branding.fields.${field}`,
-      FIELD_FALLBACKS[field],
-    )
-    return (
-      <div key={field} className={classes.colorRow}>
-        <TextField
-          fullWidth
-          margin="dense"
-          variant="outlined"
-          label={label}
-          placeholder={placeholder}
-          value={form[field]}
-          onChange={(e) => setField(field, e.target.value)}
-        />
-        <input
-          type="color"
-          aria-label={label}
-          className={classes.colorInput}
-          value={
-            HEX_COLOR.test(form[field]) ? form[field] : fallback || '#000000'
-          }
-          onChange={(e) => setField(field, e.target.value)}
-        />
-      </div>
-    )
-  }
-
-  const accent = HEX_COLOR.test(form.accentColor)
-    ? form.accentColor
-    : DEFAULT_ACCENT
 
   // Send the whole object: the server replaces every field it is given, so
   // settings owned by other pages (the share page, login CSS) must come along.
@@ -295,9 +206,6 @@ const Branding = () => {
                   onChange={(e) => setField(field, e.target.value)}
                 />
               ))}
-              {COLOR_FIELDS.map((field) =>
-                renderColorField(field, COLOR_DEFAULTS[field]),
-              )}
               {SELECT_FIELDS.map((field) => (
                 <TextField
                   key={field}
@@ -324,27 +232,6 @@ const Branding = () => {
                   ))}
                 </TextField>
               ))}
-            </div>
-            <div className={classes.accentPreview}>
-              <Typography variant="body2" color="textSecondary">
-                {translate('siteconfig.branding.accentPreview', {
-                  _: 'Accent preview',
-                })}
-              </Typography>
-              <div
-                className={classes.accentChip}
-                style={{ background: accent }}
-              >
-                <PlayArrowIcon
-                  style={{ color: isDarkColor(accent) ? '#fff' : '#000' }}
-                />
-              </div>
-              <div className={classes.accentTrack}>
-                <div
-                  className={classes.accentFill}
-                  style={{ background: accent }}
-                />
-              </div>
             </div>
             <div className={classes.toolbar}>
               <Button

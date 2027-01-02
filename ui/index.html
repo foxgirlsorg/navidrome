@@ -4,18 +4,18 @@
     <meta charset="utf-8" />
     <meta
             name="description"
-            content="Navidrome Music Server - {{.Version}}"
+            content="{{ .SiteDescription }}"
     />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5b5fd5">
-    <meta name="msapplication-TileColor" content="#da532c">
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#de6161">
+    <meta name="msapplication-TileColor" content="#0e0d0c">
     <meta name="theme-color" content="#ffffff">
 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta property="og:site_name" content="Navidrome">
+    <meta property="og:site_name" content="{{ .SiteName }}">
     <meta property="og:url" content="{{ .ShareURL }}">
     <meta property="og:title" content="{{ .ShareDescription }}">
     <meta property="og:image" content="{{ .ShareImageURL }}">

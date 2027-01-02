@@ -39,7 +39,7 @@ import locale from './locale'
 import { keyMap } from '../hotkeys'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import PauseIcon from '@material-ui/icons/Pause'
-import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
+import { getLayoutPreference, getAccentColor } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import keyHandlers from './keyHandlers'
 import { reloadStaleSource } from './reloadStaleSource'
@@ -486,7 +486,7 @@ const PlayerInstance = () => {
       createMuiTheme(
         getLayoutPreference() === 'classic'
           ? theme
-          : spotifyTheme(getShellAccent()),
+          : spotifyTheme(getAccentColor()),
       ),
     [theme],
   )

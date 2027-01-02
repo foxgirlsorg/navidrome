@@ -30,7 +30,7 @@ func (api *Router) addSiteConfigRoute(r chi.Router) {
 	})
 }
 
-// addBrandingRoute lets admins edit names/colours and upload replacement images.
+// addBrandingRoute lets admins edit names and upload replacement images.
 func (api *Router) addBrandingRoute(r chi.Router) {
 	r.Put("/siteconfig/branding", func(w http.ResponseWriter, req *http.Request) {
 		var b siteconfig.Branding

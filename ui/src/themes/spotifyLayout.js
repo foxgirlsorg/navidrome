@@ -25,7 +25,7 @@ export const shellTokens = {
   ink: '#141210',
 }
 
-// The accent is the admin's or the user's choice, so what sits on it cannot assume a light one.
+// The accent can be the user's choice, so what sits on it cannot assume a light one.
 export const accentInk = (accent) =>
   inkOn([1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16)))
 
