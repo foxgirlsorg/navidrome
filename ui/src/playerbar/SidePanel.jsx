@@ -133,7 +133,7 @@ const QueueRow = ({
   current,
   onClick,
 }) => (
-  <ButtonBase className={classes.play} onClick={onClick}>
+  <ButtonBase className={classes.play} onClick={onClick} disabled={!onClick}>
     <img className={classes.cover} src={cover} alt="" loading="lazy" />
     <span className={classes.text}>
       <span
@@ -256,12 +256,15 @@ export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
 })
 LocalQueue.displayName = 'LocalQueue'
 
-// Another device's queue, to look at and pick from. It is reported as ids only.
-export const RemoteQueue = memo(({ queue, index, onJump }) => {
+// Another device's or a session host's queue, reported as ids only. Without a callback, that
+// change is not allowed.
+export const RemoteQueue = memo((props) => {
+  const { queue, index, onJump, onRemove, onMove } = props
   const classes = useStyles()
   const translate = useTranslate()
   const dataProvider = useDataProvider()
   const [songs, setSongs] = useState({})
+  const dragged = useRef(null)
   // Every report brings a new array, mostly with the same ids.
   const key = queue.join()
 
@@ -290,7 +293,19 @@ export const RemoteQueue = memo(({ queue, index, onJump }) => {
         const song = songs[id]
         return (
           // The same song can be queued twice.
-          <div key={`${i}-${id}`} className={classes.row}>
+          <div
+            key={`${i}-${id}`}
+            className={classes.row}
+            draggable={!!onMove}
+            onDragStart={() => (dragged.current = i)}
+            onDragOver={(e) => onMove && e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const from = dragged.current
+              dragged.current = null
+              if (onMove && from !== null && from !== i) onMove(from, i)
+            }}
+          >
             <QueueRow
               classes={classes}
               cover={
@@ -307,8 +322,20 @@ export const RemoteQueue = memo(({ queue, index, onJump }) => {
               artist={song?.artist}
               duration={song?.duration}
               current={i === index}
-              onClick={() => onJump(i)}
+              onClick={onJump && (() => onJump(i))}
             />
+            {onRemove && i !== index && (
+              <IconButton
+                className={classes.remove}
+                aria-label={translate('ra.action.remove')}
+                onClick={() => onRemove(i)}
+              >
+                <CloseIcon style={{ fontSize: 16 }} />
+              </IconButton>
+            )}
+            {onMove && (
+              <DragIndicatorIcon fontSize="small" className={classes.grip} />
+            )}
           </div>
         )
       })}

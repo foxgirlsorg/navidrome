@@ -2,13 +2,21 @@ import React, { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { useDataProvider, useNotify } from 'react-admin'
 import { ThemeProvider, createMuiTheme } from '@material-ui/core/styles'
-import { setShuffle } from '../actions'
+import { addTracks, playNext, setShuffle } from '../actions'
 import { getLayoutPreference, getShellAccent } from '../layout/layoutPreference'
 import spotifyTheme from '../themes/spotifyLayout'
 import useCurrentTheme from '../themes/useCurrentTheme'
-import { deviceId, eventsUrl, sendCommand, sendState } from './client'
 import {
+  deviceId,
+  eventsUrl,
+  sendCommand,
+  sendState,
+  sessionAction,
+} from './client'
+import {
+  followedSession,
   jumpTarget,
+  moveTarget,
   positionNow,
   queueWindow,
   remoteDevice,
@@ -29,7 +37,8 @@ const modesOf = (player) =>
     ? {}
     : { shuffle: !!player.shuffled, repeat: repeatOf(player.mode) }
 
-const ConnectAgent = ({ audioInstance }) => {
+// `playerRef` is the old player, asked to change the queue it owns.
+const ConnectAgent = ({ audioInstance, playerRef }) => {
   const dispatch = useDispatch()
   const store = useStore()
   const dataProvider = useDataProvider()
@@ -67,6 +76,7 @@ const ConnectAgent = ({ audioInstance }) => {
       playing: !!song && !!audio && !audio.paused,
       blocked: blocked.current,
       jump: true,
+      edit: true,
       ...modesOf(player),
     }).catch(() => {}) // The stream may not be up yet; the next report follows.
   }, [store])
@@ -161,12 +171,51 @@ const ConnectAgent = ({ audioInstance }) => {
     [start, store],
   )
 
+  // Changes the queue for another device or a session guest.
+  const edit = useCallback(
+    async (cmd) => {
+      if (cmd.action === 'add') {
+        try {
+          const ids = cmd.queue
+          const { data } = await dataProvider.getMany('song', { ids })
+          const songs = Object.fromEntries(data.map((s) => [s.id, s]))
+          const add = cmd.next ? playNext : addTracks
+          dispatch({ ...add(songs, ids), here: true })
+        } catch {
+          notify('connect.unavailable', 'warning')
+        }
+        return
+      }
+      const { queue, current } = store.getState().player
+      const at = jumpTarget(queue, reported.current, cmd.index, cmd.songId)
+      if (at < 0) return
+      if (cmd.action === 'move') {
+        const to = moveTarget(queue, reported.current, cmd.to)
+        if (to >= 0 && to !== at) {
+          playerRef.current?.onAudioListsSortEnd({ oldIndex: at, newIndex: to })
+        }
+        return
+      }
+      // The playing song is skipped, not removed.
+      if (queue[at].uuid === current?.uuid) return
+      // The old player has its own keys, and clears everything without one.
+      const key = playerRef.current?.state.audioLists.find(
+        (a) => a.uuid === queue[at].uuid,
+      )?.__PLAYER_KEY__
+      if (key) {
+        playerRef.current.onDeleteAudioLists(key)({ stopPropagation() {} })
+      }
+    },
+    [dataProvider, dispatch, notify, playerRef, store],
+  )
+
   const run = useCallback(
     (cmd) => {
       const audio = audioRef.current
       if (cmd.action === 'transfer') return load(cmd)
       if (cmd.action === 'shuffle') return dispatch(setShuffle(!!cmd.shuffle))
       if (cmd.action === 'repeat') return dispatch(setRepeat(cmd.repeat))
+      if (['add', 'remove', 'move'].includes(cmd.action)) return edit(cmd)
       if (!audio) return
       if (cmd.action === 'jump') jump(cmd)
       else if (cmd.action === 'play') start()
@@ -176,7 +225,7 @@ const ConnectAgent = ({ audioInstance }) => {
       else if (cmd.action === 'seek') audio.currentTime = cmd.position || 0
       else if (cmd.action === 'volume') audio.volume = toGain(cmd.volume || 0)
     },
-    [dispatch, jump, load, start],
+    [dispatch, edit, jump, load, start],
   )
   const runRef = useRef(run)
   runRef.current = run
@@ -248,17 +297,20 @@ const ConnectAgent = ({ audioInstance }) => {
   const currentUuid = useSelector((s) => s.player.current?.uuid)
   const mode = useSelector((s) => s.player.mode)
   const shuffled = useSelector((s) => s.player.shuffled)
+  const queue = useSelector((s) => s.player.queue)
   useEffect(() => {
     if (!currentUuid) return
     const timer = setTimeout(report, 300)
     return () => clearTimeout(timer)
-  }, [currentUuid, mode, shuffled, report])
+  }, [currentUuid, mode, queue, shuffled, report])
 
   const { devices, session, chosen } = connect
   const guest = session && !session.isHost ? session : null
   const remote = guest
     ? undefined
     : remoteDevice(devices, deviceId, chosen, playing)
+
+  const followed = followedSession(connect, remote)
 
   // Keep controlling the same device after it is paused.
   useEffect(() => {
@@ -325,6 +377,17 @@ const ConnectAgent = ({ audioInstance }) => {
   // Moves what is playing to the target device.
   const transfer = useCallback(
     (target) => {
+      if (followed) {
+        // The music is the host's: only who listens along can change.
+        if (target === deviceId) {
+          sessionAction('join', { code: followed.code, move: true }).catch(() =>
+            notify('connect.sessionFailed', 'warning'),
+          )
+        } else if (target !== remote.id) {
+          notify('connect.moveThere', 'info')
+        }
+        return
+      }
       const audio = audioRef.current
       const player = store.getState().player
       let source = deviceId
@@ -369,7 +432,7 @@ const ConnectAgent = ({ audioInstance }) => {
         })
       }
     },
-    [remote, connect.receivedAt, store, dispatch, load, notify],
+    [followed, remote, connect.receivedAt, store, dispatch, load, notify],
   )
 
   const barVisible = !!remote || !!guest
@@ -394,7 +457,7 @@ const ConnectAgent = ({ audioInstance }) => {
       {barVisible && (
         <RemoteBar
           remote={remote}
-          session={guest}
+          session={guest || followed}
           playing={playing}
           onListen={start}
         />

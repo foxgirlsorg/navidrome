@@ -64,6 +64,13 @@ export const jumpTarget = (queue, reported, index = 0, songId) => {
   return best === undefined ? -1 : queue.indexOf(songs[best])
 }
 
+// The place in the whole queue that `to` in the window last reported means.
+export const moveTarget = (queue, reported, to = 0) => {
+  const { songs, from } = songWindow(queue, reported)
+  const at = Math.max(0, Math.min(from + to, songs.length - 1))
+  return songs.length ? queue.indexOf(songs[at]) : -1
+}
+
 // Loads a transferred queue in the order given. `shuffled` is this device's setting, kept when
 // the sender does not tell its own.
 export const transferAction = (songs, { queue, index, shuffle }, shuffled) => {
@@ -73,6 +80,39 @@ export const transferAction = (songs, { queue, index, shuffle }, shuffled) => {
   }
   if (shuffle ?? shuffled) action.unshuffled = Object.keys(action.data)
   return action
+}
+
+// The session that the shown device follows, whose host is then the one to control.
+export const followedSession = ({ session, accountSession }, remote) =>
+  !session &&
+  remote &&
+  accountSession &&
+  !accountSession.isHost &&
+  accountSession.deviceId === remote.id
+    ? accountSession
+    : null
+
+// Whose queue a song added here goes to: null for this device's own, else where to send it and
+// whether that takes changes.
+export const queueTarget = (connect, me) => {
+  const { session, devices, chosen, barVisible } = connect
+  if (session && !session.isHost) {
+    return {
+      target: 'session',
+      allowed: !!session.guestQueue && !!session.state?.edit,
+    }
+  }
+  const remote =
+    barVisible && chosen !== me && devices.find((d) => d.id === chosen)
+  if (!remote) return null
+  const followed = followedSession(connect, remote)
+  if (followed) {
+    return {
+      target: 'session',
+      allowed: !!followed.guestQueue && !!followed.state?.edit,
+    }
+  }
+  return { target: remote.id, allowed: !!remote.state?.edit }
 }
 
 // The other device to show controls for: the chosen one, else whichever plays.

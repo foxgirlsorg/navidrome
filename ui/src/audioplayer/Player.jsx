@@ -490,7 +490,9 @@ const PlayerInstance = () => {
 
   return (
     <ThemeProvider theme={muiTheme}>
-      {authenticated && <ConnectAgent audioInstance={audioInstance} />}
+      {authenticated && (
+        <ConnectAgent audioInstance={audioInstance} playerRef={playerRef} />
+      )}
       {visible && playerBar && !remoteShown && (
         <LocalPlayer audioInstance={audioInstance} playerRef={playerRef} />
       )}

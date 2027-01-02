@@ -11,7 +11,9 @@ export const connectUi = (data) => ({ type: CONNECT_UI, data })
 
 const initialState = {
   devices: [],
+  // The session this device is in, or else the one another device of the user is in.
   session: null,
+  accountSession: null,
   invites: [],
   receivedAt: 0,
   panelOpen: false,
@@ -30,6 +32,7 @@ export const connectReducer = (state = initialState, action) => {
         ...state,
         devices: action.data.devices,
         session: action.data.session || null,
+        accountSession: action.data.accountSession || null,
         invites: action.data.invites || [],
         receivedAt: action.receivedAt,
       }

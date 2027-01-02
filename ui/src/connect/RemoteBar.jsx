@@ -60,14 +60,15 @@ const useStyles = makeStyles((theme) => ({
   },
 }))
 
+// With both, `remote` follows the host of `session`, who is then the one to control.
 const RemoteBar = ({ remote, session, playing, onListen }) => {
   const classes = useStyles()
   const translate = useTranslate()
   const notify = useNotify()
   const dispatch = useDispatch()
   const receivedAt = useSelector((s) => s.connect.receivedAt)
-  const state = remote ? remote.state : session.state
-  const age = remote ? remote.age : session.age
+  const state = session ? session.state : remote.state
+  const age = session ? session.age : remote.age
   const [now, setNow] = useState(Date.now())
   const [drag, setDrag] = useState(null)
 
@@ -76,12 +77,15 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
     return () => clearInterval(timer)
   }, [])
 
-  const target = remote ? remote.id : 'session'
-  const send = (command) =>
-    sendCommand(target, command).catch(() =>
+  const target = session ? 'session' : remote.id
+  const send = (command, to = target) =>
+    sendCommand(to, command).catch(() =>
       notify('connect.unreachable', 'warning'),
     )
-  const canControl = !!remote || session.guestControl
+  const setVolume = (v) => send({ action: 'volume', volume: v }, remote.id)
+  const canControl = !session || session.guestControl
+  const canEdit = !!state?.edit && (!session || session.guestQueue)
+  const canJump = session ? canControl && !!state?.jump : true
   // Behind a ref, so the memoized queue does not redraw with every tick.
   const jumpRef = useRef()
   jumpRef.current = (index) =>
@@ -99,6 +103,11 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           },
     )
   const onJump = useCallback((index) => jumpRef.current(index), [])
+  const editRef = useRef()
+  editRef.current = (action, index, to) =>
+    send({ action, index, songId: state.queue[index], to })
+  const onRemove = useCallback((i) => editRef.current('remove', i), [])
+  const onMove = useCallback((i, to) => editRef.current('move', i, to), [])
   const position = drag ?? positionNow(state, age, receivedAt, now)
   const playerBar = usePlayerBar()
   const { side, fullscreen } = useSelector((s) => s.connect)
@@ -114,7 +123,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
       onToggle: () => send({ action: state.playing ? 'pause' : 'play' }),
       onPrev: () => send({ action: 'prev' }),
       onNext: () => send({ action: 'next' }),
-      ...(remote &&
+      ...(!session &&
         state?.shuffle !== undefined && {
           shuffle: state.shuffle,
           onShuffle: () => send({ action: 'shuffle', shuffle: !state.shuffle }),
@@ -123,8 +132,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             send({ action: 'repeat', repeat: nextRepeat(state.repeat) }),
         }),
     }
-    // A session guest is never told the host's queue.
-    const hasQueue = !!remote && state?.queue?.length > 0
+    const hasQueue = state?.queue?.length > 0
     const title = state?.title || translate('connect.waiting')
     const cover = (size) =>
       state?.songId &&
@@ -150,12 +158,11 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           position={position}
           duration={state?.duration || 0}
           onSeek={seek}
-          volume={state?.volume ?? 1}
-          onVolume={
-            remote ? (v) => send({ action: 'volume', volume: v }) : undefined
-          }
+          volume={remote?.state?.volume ?? state?.volume ?? 1}
+          onVolume={remote ? setVolume : undefined}
           extra={
             session &&
+            !remote &&
             state?.playing &&
             !playing && (
               <Button variant="contained" color="primary" onClick={onListen}>
@@ -170,10 +177,12 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
             queue={
               hasQueue && (
                 <RemoteQueue
-                  key={remote.id}
+                  key={target}
                   queue={state.queue}
                   index={state.index || 0}
-                  onJump={onJump}
+                  onJump={canJump ? onJump : undefined}
+                  onRemove={canEdit ? onRemove : undefined}
+                  onMove={canEdit ? onMove : undefined}
                 />
               )
             }
@@ -229,7 +238,7 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
           {where}
         </Typography>
       </div>
-      {session && state?.playing && !playing && (
+      {session && !remote && state?.playing && !playing && (
         <Button variant="contained" color="primary" onClick={onListen}>
           {translate('connect.listen')}
         </Button>
@@ -285,11 +294,9 @@ const RemoteBar = ({ remote, session, playing, onListen }) => {
               min={0}
               max={1}
               step={0.01}
-              defaultValue={state.volume}
+              defaultValue={remote.state?.volume ?? 1}
               style={{ width: 80, flexShrink: 0 }}
-              onChangeCommitted={(_, v) =>
-                send({ action: 'volume', volume: v })
-              }
+              onChangeCommitted={(_, v) => setVolume(v)}
             />
           )}
         </div>

@@ -1,7 +1,9 @@
 import {
   deviceName,
   jumpTarget,
+  moveTarget,
   positionNow,
+  queueTarget,
   queueWindow,
   remoteDevice,
   transferAction,
@@ -32,6 +34,39 @@ describe('connect logic', () => {
     expect(cut.queue).toHaveLength(QUEUE_LIMIT)
     expect(cut.queue[cut.index]).toBe('t650')
     expect(cut.queue).not.toContain('t0')
+  })
+
+  it('finds where a moved song goes past radios and the window offset', () => {
+    const queue = Array.from({ length: 700 }, (_, i) => ({
+      uuid: `u${i}`,
+      trackId: `t${i}`,
+      isRadio: i === 0,
+    }))
+    const { queue: shown } = queueWindow(queue, 'u300')
+    const at = moveTarget(queue, 'u300', 60)
+    expect(queue[at].trackId).toBe(shown[60])
+    expect(moveTarget(queue, 'u300', 9999)).toBe(699)
+  })
+
+  it('sends added songs to the queue that is shown, if it takes them', () => {
+    const phone = { id: 'phone', state: { edit: true } }
+    const base = { devices: [phone], chosen: 'phone', barVisible: true }
+    expect(queueTarget({ ...base, barVisible: false }, 'me')).toBeNull()
+    expect(queueTarget(base, 'me')).toEqual({ target: 'phone', allowed: true })
+
+    const session = { isHost: false, guestQueue: true, state: { edit: true } }
+    expect(queueTarget({ ...base, session }, 'me')).toEqual({
+      target: 'session',
+      allowed: true,
+    })
+    const locked = { ...session, guestQueue: false }
+    expect(queueTarget({ ...base, session: locked }, 'me').allowed).toBe(false)
+    // The phone follows a host, whose queue it is then.
+    const accountSession = { ...locked, deviceId: 'phone' }
+    expect(queueTarget({ ...base, accountSession }, 'me')).toEqual({
+      target: 'session',
+      allowed: false,
+    })
   })
 
   it('finds a jumped-to song past radios and the window offset', () => {

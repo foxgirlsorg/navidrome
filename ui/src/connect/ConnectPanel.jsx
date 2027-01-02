@@ -51,7 +51,13 @@ const useStyles = makeStyles((theme) => ({
 const Sessions = ({ classes }) => {
   const translate = useTranslate()
   const notify = useNotify()
-  const { session, invites } = useSelector((s) => s.connect)
+  const connect = useSelector((s) => s.connect)
+  const { accountSession, devices, invites } = connect
+  const session = connect.session || accountSession
+  const elsewhere =
+    !connect.session &&
+    accountSession &&
+    devices.find((d) => d.id === accountSession.deviceId)
   const [code, setCode] = useState('')
   const [user, setUser] = useState('')
   const act = (action, params) =>
@@ -111,6 +117,20 @@ const Sessions = ({ classes }) => {
               users: session.members.join(', '),
             })}
           </Typography>
+          {elsewhere && (
+            <Typography variant="body2" color="textSecondary">
+              {translate('connect.sessionOn', { device: elsewhere.name })}
+            </Typography>
+          )}
+          {elsewhere && !session.isHost && (
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={() => act('join', { code: session.code, move: true })}
+            >
+              {translate('connect.listenHere')}
+            </Button>
+          )}
           {session.isHost && (
             <>
               <div className={classes.row}>
@@ -151,6 +171,18 @@ const Sessions = ({ classes }) => {
                   />
                 }
                 label={translate('connect.guestControl')}
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    color="primary"
+                    checked={session.guestQueue}
+                    onChange={(e) =>
+                      act('guestQueue', { enabled: e.target.checked })
+                    }
+                  />
+                }
+                label={translate('connect.guestQueue')}
               />
             </>
           )}
