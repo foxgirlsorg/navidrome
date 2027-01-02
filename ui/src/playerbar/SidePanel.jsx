@@ -1,20 +1,22 @@
-import React, { memo, useRef } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useTranslate } from 'react-admin'
+import { useDataProvider, useTranslate } from 'react-admin'
 import clsx from 'clsx'
 import { Button, ButtonBase, IconButton } from '@material-ui/core'
 import { makeStyles } from '@material-ui/core/styles'
 import DragIndicatorIcon from '@material-ui/icons/DragIndicator'
 import EqualizerIcon from '@material-ui/icons/Equalizer'
-import { openSaveQueueDialog, setShuffle } from '../actions'
+import { openSaveQueueDialog, setEndless, setShuffle } from '../actions'
 import { useIsBlocked } from '../blocked/useBlocked'
 import { connectUi } from '../connect/reducer'
 import {
   CloseIcon,
+  RadioIcon,
   RepeatIcon,
   RepeatOneIcon,
   ShuffleIcon,
 } from '../shell/icons'
+import subsonic from '../subsonic'
 import { shellTokens } from '../themes/spotifyLayout'
 import { BAR_HEIGHT } from './Bar'
 import { clock } from './lines'
@@ -123,27 +125,78 @@ const useStyles = makeStyles((theme) => ({
   foot: { padding: '8px 0 16px' },
 }))
 
-const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
+const QueueRow = ({
+  classes,
+  cover,
+  title,
+  artist,
+  duration,
+  current,
+  onClick,
+}) => (
+  <ButtonBase className={classes.play} onClick={onClick} disabled={!onClick}>
+    <img className={classes.cover} src={cover} alt="" loading="lazy" />
+    <span className={classes.text}>
+      <span
+        className={clsx(
+          classes.line,
+          classes.title,
+          current && classes.current,
+        )}
+      >
+        {title}
+      </span>
+      <span className={clsx(classes.line, classes.dim)}>{artist}</span>
+    </span>
+    {current ? (
+      <EqualizerIcon fontSize="small" className={classes.current} />
+    ) : (
+      <span className={classes.dim}>{duration ? clock(duration) : ''}</span>
+    )}
+  </ButtonBase>
+)
+
+const ModeButton = ({ label, on, Icon, disabled, onClick }) => {
+  const classes = useStyles()
   const translate = useTranslate()
-  const dispatch = useDispatch()
-  const queue = useSelector((s) => s.player.queue)
-  const uuid = useSelector((s) => s.player.current?.uuid)
-  const mode = useSelector((s) => s.player.mode)
-  const shuffled = useSelector((s) => !!s.player.shuffled)
-  const dragged = useRef(null)
-  const isBlocked = useIsBlocked()
-  const toggle = (label, on, action, Icon) => (
+  return (
     <IconButton
       size="small"
       className={clsx(classes.mode, on && classes.modeOn)}
       aria-label={translate(label)}
       aria-pressed={!!on}
       title={translate(label)}
-      onClick={() => dispatch(action())}
+      disabled={disabled}
+      onClick={onClick}
     >
       <Icon style={{ fontSize: 17 }} />
     </IconButton>
   )
+}
+
+// A queue that repeats never comes to its end.
+const EndlessButton = ({ on, repeats, onClick }) => (
+  <ModeButton
+    label="connect.endless"
+    on={on}
+    Icon={RadioIcon}
+    disabled={repeats}
+    onClick={onClick}
+  />
+)
+
+export const LocalQueue = memo(({ onJump, onRemove, onClear, onMove }) => {
+  const classes = useStyles()
+  const translate = useTranslate()
+  const dispatch = useDispatch()
+  const queue = useSelector((s) => s.player.queue)
+  const uuid = useSelector((s) => s.player.current?.uuid)
+  const mode = useSelector((s) => s.player.mode)
+  const shuffled = useSelector((s) => !!s.player.shuffled)
+  const endless = useSelector((s) => !!s.player.endless)
+  const radio = useSelector((s) => !!s.player.current?.isRadio)
+  const dragged = useRef(null)
+  const isBlocked = useIsBlocked()
   const at = Math.max(
     0,
     queue.findIndex((item) => item.uuid === uuid),
@@ -163,18 +216,25 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
           })}
         </span>
         <SleepTimer className={classes.timer} onClassName={classes.modeOn} />
-        {toggle(
-          'connect.shuffle',
-          shuffled,
-          () => setShuffle(!shuffled),
-          ShuffleIcon,
+        {!radio && (
+          <EndlessButton
+            on={endless}
+            repeats={repeatOf(mode) === 'all'}
+            onClick={() => dispatch(setEndless(!endless))}
+          />
         )}
-        {toggle(
-          'connect.repeat',
-          repeatOf(mode) !== 'off',
-          () => cycleRepeat(mode),
-          repeatOf(mode) === 'one' ? RepeatOneIcon : RepeatIcon,
-        )}
+        <ModeButton
+          label="connect.shuffle"
+          on={shuffled}
+          Icon={ShuffleIcon}
+          onClick={() => dispatch(setShuffle(!shuffled))}
+        />
+        <ModeButton
+          label="connect.repeat"
+          on={repeatOf(mode) !== 'off'}
+          Icon={repeatOf(mode) === 'one' ? RepeatOneIcon : RepeatIcon}
+          onClick={() => dispatch(cycleRepeat(mode))}
+        />
       </div>
       {queue.map((item, i) => {
         const current = item.uuid === uuid
@@ -192,35 +252,15 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
               dragged.current = null
             }}
           >
-            <ButtonBase className={classes.play} onClick={() => onJump(i)}>
-              <img
-                className={classes.cover}
-                src={item.cover}
-                alt=""
-                loading="lazy"
-              />
-              <span className={classes.text}>
-                <span
-                  className={clsx(
-                    classes.line,
-                    classes.title,
-                    current && classes.current,
-                  )}
-                >
-                  {item.name}
-                </span>
-                <span className={clsx(classes.line, classes.dim)}>
-                  {item.singer}
-                </span>
-              </span>
-              {current ? (
-                <EqualizerIcon fontSize="small" className={classes.current} />
-              ) : (
-                <span className={classes.dim}>
-                  {item.duration ? clock(item.duration) : ''}
-                </span>
-              )}
-            </ButtonBase>
+            <QueueRow
+              classes={classes}
+              cover={item.cover}
+              title={item.name}
+              artist={item.singer}
+              duration={item.duration}
+              current={current}
+              onClick={() => onJump(i)}
+            />
             <IconButton
               className={classes.remove}
               aria-label={translate('ra.action.remove')}
@@ -241,7 +281,102 @@ const Queue = memo(({ classes, onJump, onRemove, onClear, onMove }) => {
     </div>
   )
 })
-Queue.displayName = 'Queue'
+LocalQueue.displayName = 'LocalQueue'
+
+// Another device's or a session host's queue, reported as ids only. Without a callback, that
+// change is not allowed.
+export const RemoteQueue = memo((props) => {
+  const { queue, index, onJump, onRemove, onMove } = props
+  const { endless, repeats, onEndless } = props
+  const classes = useStyles()
+  const translate = useTranslate()
+  const dataProvider = useDataProvider()
+  const [songs, setSongs] = useState({})
+  const dragged = useRef(null)
+  // Every report brings a new array, mostly with the same ids.
+  const key = queue.join()
+
+  useEffect(() => {
+    let stale = false
+    const ids = [...new Set(key.split(','))]
+    dataProvider
+      .getMany('song', { ids })
+      .then(({ data }) => {
+        if (stale) return
+        const found = new Map(data.map((s) => [s.id, s]))
+        // null marks a song that did not come back.
+        setSongs(
+          Object.fromEntries(ids.map((id) => [id, found.get(id) || null])),
+        )
+      })
+      .catch(() => {}) // The rows stay blank but can still be picked.
+    return () => {
+      stale = true
+    }
+  }, [key, dataProvider])
+
+  return (
+    <div className={classes.list}>
+      {endless !== undefined && (
+        <div className={classes.summary}>
+          <span className={classes.count} />
+          <EndlessButton on={endless} repeats={repeats} onClick={onEndless} />
+        </div>
+      )}
+      {queue.map((id, i) => {
+        const song = songs[id]
+        return (
+          // The same song can be queued twice.
+          <div
+            key={`${i}-${id}`}
+            className={classes.row}
+            draggable={!!onMove}
+            onDragStart={() => (dragged.current = i)}
+            onDragOver={(e) => onMove && e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const from = dragged.current
+              dragged.current = null
+              if (onMove && from !== null && from !== i) onMove(from, i)
+            }}
+          >
+            <QueueRow
+              classes={classes}
+              cover={
+                song
+                  ? subsonic.getCoverArtUrl(
+                      { id, updatedAt: song.updatedAt, album: song.album },
+                      300,
+                    )
+                  : undefined
+              }
+              title={
+                song === null ? translate('connect.unavailable') : song?.title
+              }
+              artist={song?.artist}
+              duration={song?.duration}
+              current={i === index}
+              onClick={onJump && (() => onJump(i))}
+            />
+            {onRemove && i !== index && (
+              <IconButton
+                className={classes.remove}
+                aria-label={translate('ra.action.remove')}
+                onClick={() => onRemove(i)}
+              >
+                <CloseIcon style={{ fontSize: 16 }} />
+              </IconButton>
+            )}
+            {onMove && (
+              <DragIndicatorIcon fontSize="small" className={classes.grip} />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+})
+RemoteQueue.displayName = 'RemoteQueue'
 
 // The docked panel: the queue and the lyrics as two tabs.
 const SidePanel = ({ lyrics, queue }) => {
@@ -274,7 +409,7 @@ const SidePanel = ({ lyrics, queue }) => {
         </IconButton>
       </div>
       <div className={classes.body}>
-        {show === 'queue' ? <Queue classes={classes} {...queue} /> : lyrics}
+        {show === 'queue' ? queue : lyrics}
       </div>
     </aside>
   )

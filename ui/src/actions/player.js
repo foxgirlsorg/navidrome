@@ -11,6 +11,10 @@ export const PLAYER_SET_SHUFFLE = 'PLAYER_SET_SHUFFLE'
 export const TRANSCODING_SET_PROFILE = 'TRANSCODING_SET_PROFILE'
 export const PLAYER_REFRESH_QUEUE = 'PLAYER_REFRESH_QUEUE'
 export const PLAYER_RENEW_CREDENTIALS = 'PLAYER_RENEW_CREDENTIALS'
+export const PLAYER_LOAD_QUEUE = 'PLAYER_LOAD_QUEUE'
+export const PLAYER_FILL_SONGS = 'PLAYER_FILL_SONGS'
+export const PLAYER_SET_ENDLESS = 'PLAYER_SET_ENDLESS'
+export const PLAYER_GO_ON = 'PLAYER_GO_ON'
 
 export const setTrack = (data) => ({
   type: PLAYER_SET_TRACK,
@@ -23,12 +27,11 @@ export const filterSongs = (data, ids) => {
   )
   return !ids
     ? filteredData
-    : ids.reduce((acc, id) => {
-        if (filteredData[id]) {
-          return { ...acc, [id]: filteredData[id] }
-        }
-        return acc
-      }, {})
+    : Object.fromEntries(
+        ids
+          .filter((id) => filteredData[id])
+          .map((id) => [id, filteredData[id]]),
+      )
 }
 
 export const addTracks = (data, ids) => {
@@ -114,6 +117,15 @@ export const setShuffle = (on) => ({
   data: { on },
 })
 
+// Whether similar songs follow when the queue comes to its end.
+export const setEndless = (on) => ({
+  type: PLAYER_SET_ENDLESS,
+  data: { on },
+})
+
+// Adds the songs that keep an endless queue going.
+export const goOn = (songs) => ({ type: PLAYER_GO_ON, data: songs })
+
 export const setTranscodingProfile = (profile) => ({
   type: TRANSCODING_SET_PROFILE,
   data: profile,
@@ -123,6 +135,15 @@ export const refreshQueue = (resolvedUrls) => ({
   type: PLAYER_REFRESH_QUEUE,
   data: resolvedUrls,
 })
+
+// Takes over a queue of `entries` { id, key, order, tag }. `songs` has those read so far by id, with
+// null for one that is not available.
+export const loadQueue = ({ entries, index, songs, shuffled, source }) => ({
+  type: PLAYER_LOAD_QUEUE,
+  data: { entries, index, songs, shuffled, source },
+})
+
+export const fillSongs = (songs) => ({ type: PLAYER_FILL_SONGS, data: songs })
 
 export const renewQueueCredentials = () => ({
   type: PLAYER_RENEW_CREDENTIALS,

@@ -39,24 +39,59 @@ type State struct {
 	// Shuffle and Repeat are missing when the device cannot be told to change them.
 	Shuffle *bool  `json:"shuffle,omitempty"`
 	Repeat  string `json:"repeat,omitempty"`
+	// Smart tells whether smart shuffle is on. It is missing when the device does not offer it.
+	Smart *bool `json:"smart,omitempty"`
+	// Endless tells whether similar songs keep the queue going. It is missing when that cannot be changed.
+	Endless *bool `json:"endless,omitempty"`
+	// Jump is set by a device that takes the "jump" command; others need a transfer instead.
+	Jump bool `json:"jump,omitempty"`
+	// Edit is set by a device that takes the "add", "remove" and "move" commands.
+	Edit bool `json:"edit,omitempty"`
+	// Entry is the current place in the shared queue, whose index is then Index. Version 2 only.
+	Entry string `json:"entry,omitempty"`
+	// Held is set while the music waits, for data or for a call to end. That is no pause.
+	Held bool `json:"held,omitempty"`
+	// PlayingFor is how long ago the user started the music, in milliseconds.
+	PlayingFor int64 `json:"playingFor,omitempty"`
 }
 
 type Command struct {
-	Action   string   `json:"action"`
-	Position float64  `json:"position,omitempty"`
-	Volume   float64  `json:"volume,omitempty"`
-	Index    int      `json:"index,omitempty"`
-	Queue    []string `json:"queue,omitempty"`
-	Playing  bool     `json:"playing,omitempty"`
-	Shuffle  bool     `json:"shuffle,omitempty"`
-	Repeat   string   `json:"repeat,omitempty"`
+	Action   string  `json:"action"`
+	Position float64 `json:"position,omitempty"`
+	Volume   float64 `json:"volume,omitempty"`
+	// Index is always sent: the web player does not read a missing one as the first song.
+	Index int `json:"index"`
+	// SongID lets a device find the song of a "jump", "remove" or "move" when its queue has changed since.
+	SongID  string   `json:"songId,omitempty"`
+	Queue   []string `json:"queue,omitempty"`
+	Playing bool     `json:"playing,omitempty"`
+	// Shuffle and Repeat are missing in a transfer from a device that does not tell them.
+	Shuffle *bool  `json:"shuffle,omitempty"`
+	Repeat  string `json:"repeat,omitempty"`
+	Smart   *bool  `json:"smart,omitempty"`
+	Endless *bool  `json:"endless,omitempty"`
+	// Entries and Source hand a whole queue to a device of version 2, which starts at Entry.
+	Entries []Entry `json:"entries,omitempty"`
+	Source  *Source `json:"source,omitempty"`
+	// To is where a "move" ends, counted without the moved song. A missing one is the first place.
+	To int `json:"to,omitempty"`
+	// Next puts the songs of an "add" after the current one instead of at the end.
+	Next bool `json:"next,omitempty"`
+	// Entry names a place in a shared queue exactly, unlike Index.
+	Entry string `json:"entry,omitempty"`
+	// Number is that of the main device the sender saw. The command fails if there is another one by now.
+	Number int64 `json:"number,omitempty"`
+	// By is the session member who sent the command, set by the server.
+	By string `json:"by,omitempty"`
 }
 
 type Device struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	State *State `json:"state,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	// Protocol is the newest version that the device understands.
+	Protocol int    `json:"protocol"`
+	State    *State `json:"state,omitempty"`
 	// Age of State in milliseconds, so clients need no synchronized clocks.
 	Age int64 `json:"age"`
 }
@@ -66,9 +101,12 @@ type Session struct {
 	Host         string   `json:"host"`
 	IsHost       bool     `json:"isHost"`
 	GuestControl bool     `json:"guestControl"`
+	GuestQueue   bool     `json:"guestQueue"`
 	Members      []string `json:"members"`
 	State        *State   `json:"state,omitempty"`
 	Age          int64    `json:"age"`
+	// DeviceID is the user's device that takes part, when it is not the one this is sent to.
+	DeviceID string `json:"deviceId,omitempty"`
 }
 
 type Invite struct {
@@ -78,14 +116,18 @@ type Invite struct {
 
 type Snapshot struct {
 	Devices []Device `json:"devices"`
-	Session *Session `json:"session,omitempty"`
-	Invites []Invite `json:"invites,omitempty"`
+	Active  *Active  `json:"active,omitempty"`
+	// Session is the one this device is in. AccountSession is one that only another of the user's devices is in.
+	Session        *Session `json:"session,omitempty"`
+	AccountSession *Session `json:"accountSession,omitempty"`
+	Invites        []Invite `json:"invites,omitempty"`
 }
 
 // Conn is one open event stream.
 type Conn struct {
 	Changed  chan struct{}
 	Commands chan Command
+	Edits    chan QueueEdit
 }
 
 type key struct{ user, device string }
@@ -96,12 +138,19 @@ type device struct {
 	stateAt              time.Time
 	conns                []*Conn
 	expiry               *time.Timer
+	// since is when it started to play. It is zero for one that is silent or was told to be.
+	since, stopped time.Time
+	// protocol is the newest version of the protocol that the device understands.
+	protocol int
+	// handed is the song of a paused queue on its way here, which makes the device the main one.
+	handed string
 }
 
 type session struct {
 	code         string
 	host         key
 	guestControl bool
+	guestQueue   bool
 	members      map[key]bool
 	invited      map[string]bool
 }
@@ -111,16 +160,19 @@ type Hub struct {
 	grace    time.Duration
 	devices  map[key]*device
 	sessions map[string]*session
+	accounts map[string]*account
+	// number is the last one given to a main device.
+	number int64
 }
 
 func NewHub(grace time.Duration) *Hub {
-	return &Hub{grace: grace, devices: map[key]*device{}, sessions: map[string]*session{}}
+	return &Hub{grace: grace, devices: map[key]*device{}, sessions: map[string]*session{}, accounts: map[string]*account{}}
 }
 
 var GetHub = sync.OnceValue(func() *Hub { return NewHub(DefaultGrace) })
 
 // Connect registers the device while the returned close function has not been called.
-func (h *Hub) Connect(userID, username, deviceID, name, kind string) (*Conn, func(), error) {
+func (h *Hub) Connect(userID, username, deviceID, name, kind string, protocol int) (*Conn, func(), error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	k := key{userID, deviceID}
@@ -142,10 +194,10 @@ func (h *Hub) Connect(userID, username, deviceID, name, kind string) (*Conn, fun
 		d.expiry.Stop()
 		d.expiry = nil
 	}
-	d.name, d.kind, d.username = name, kind, username
-	c := &Conn{Changed: make(chan struct{}, 1), Commands: make(chan Command, 16)}
+	d.name, d.kind, d.username, d.protocol = name, kind, username, protocol
+	c := &Conn{Changed: make(chan struct{}, 1), Commands: make(chan Command, 16), Edits: make(chan QueueEdit, 16)}
 	d.conns = append(d.conns, c)
-	h.notify()
+	h.notify(userID)
 	return c, func() { h.disconnect(k, c) }, nil
 }
 
@@ -166,15 +218,44 @@ func (h *Hub) disconnect(k key, c *Conn) {
 		if h.devices[k] != d || len(d.conns) > 0 {
 			return
 		}
-		h.leave(k)
+		left := h.leave(k)
 		delete(h.devices, k)
-		h.notify()
+		h.recount(k.user, left...)
+		h.notify(k.user, left...)
 	})
 }
 
-// notify wakes every stream; each one builds its own snapshot.
-func (h *Hub) notify() {
-	for _, d := range h.devices {
+// notify wakes the user's devices and everyone in or invited to the sessions.
+func (h *Hub) notify(userID string, sessions ...*session) {
+	h.wake(func(k key, d *device) bool {
+		return k.user == userID || slices.ContainsFunc(sessions, func(s *session) bool {
+			return s.has(k.user) || s.invited[strings.ToLower(d.username)]
+		})
+	})
+}
+
+// notifyPlayback wakes everyone who is shown what the device plays.
+func (h *Hub) notifyPlayback(k key) {
+	s := h.hosted(k)
+	h.wake(func(o key, _ *device) bool { return o.user == k.user || s != nil && s.has(o.user) })
+}
+
+// has tells whether one of the user's devices is in the session.
+func (s *session) has(userID string) bool {
+	for m := range s.members {
+		if m.user == userID {
+			return true
+		}
+	}
+	return false
+}
+
+// wake tells the matching devices' streams to send a new snapshot.
+func (h *Hub) wake(concerned func(key, *device) bool) {
+	for k, d := range h.devices {
+		if !concerned(k, d) {
+			continue
+		}
 		for _, c := range d.conns {
 			select {
 			case c.Changed <- struct{}{}:
@@ -194,44 +275,95 @@ func age(d *device) int64 {
 func (h *Hub) Snapshot(userID, username, deviceID string) Snapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	me := key{userID, deviceID}
+	protocol := 1
+	if d := h.devices[me]; d != nil {
+		protocol = d.protocol
+	}
 	res := Snapshot{Devices: []Device{}}
 	for k, d := range h.devices {
-		if k.user == userID {
-			res.Devices = append(res.Devices, Device{ID: k.device, Name: d.name, Kind: d.kind, State: d.state, Age: age(d)})
+		if k.user != userID {
+			continue
 		}
+		state := d.state
+		if protocol < 2 {
+			state = h.windowed(k)
+		}
+		res.Devices = append(res.Devices, Device{ID: k.device, Name: d.name, Kind: d.kind, Protocol: d.protocol, State: state, Age: age(d)})
 	}
 	sort.Slice(res.Devices, func(i, j int) bool { return res.Devices[i].ID < res.Devices[j].ID })
-	me := key{userID, deviceID}
+	if a := h.accounts[userID]; a != nil {
+		active := a.view()
+		res.Active = &active
+	}
 	for _, s := range h.sessions {
 		host := h.devices[s.host]
 		if host == nil {
 			continue
 		}
-		if !s.members[me] {
-			if s.invited[strings.ToLower(username)] {
-				res.Invites = append(res.Invites, Invite{Code: s.code, Host: host.username})
-			}
-			continue
+		if s.members[me] {
+			res.Session = h.view(s, me)
+		} else if s.invited[strings.ToLower(username)] && !s.has(userID) {
+			res.Invites = append(res.Invites, Invite{Code: s.code, Host: host.username})
 		}
-		view := &Session{
-			Code: s.code, Host: host.username, IsHost: s.host == me,
-			GuestControl: s.guestControl, Age: age(host),
+	}
+	if res.Session == nil {
+		if s, member := h.joined(userID); s != nil {
+			res.AccountSession = h.view(s, member)
+			res.AccountSession.DeviceID = member.device
 		}
-		if host.state != nil {
-			// Guests follow the current song; the rest of the host's queue stays private.
-			st := *host.state
-			st.Queue = nil
-			view.State = &st
-		}
-		for m := range s.members {
-			if d := h.devices[m]; d != nil && !slices.Contains(view.Members, d.username) {
-				view.Members = append(view.Members, d.username)
-			}
-		}
-		slices.Sort(view.Members)
-		res.Session = view
 	}
 	return res
+}
+
+// view is the session as its member sees it.
+func (h *Hub) view(s *session, member key) *Session {
+	host := h.devices[s.host]
+	if host == nil {
+		return &Session{Code: s.code}
+	}
+	res := &Session{
+		Code: s.code, Host: host.username, IsHost: s.host == member,
+		GuestControl: s.guestControl, GuestQueue: s.guestQueue,
+		State: h.windowed(s.host), Age: age(host),
+	}
+	for m := range s.members {
+		if d := h.devices[m]; d != nil && !slices.Contains(res.Members, d.username) {
+			res.Members = append(res.Members, d.username)
+		}
+	}
+	slices.Sort(res.Members)
+	return res
+}
+
+// joined finds the session that one of the user's devices is in, one they host before others.
+func (h *Hub) joined(userID string) (*session, key) {
+	var found *session
+	var member key
+	for _, s := range h.sessions {
+		for m := range s.members {
+			if m.user != userID || h.devices[s.host] == nil {
+				continue
+			}
+			hosts, hosted := s.host == m, found != nil && found.host == member
+			better := found == nil || hosts && !hosted ||
+				hosts == hosted && (s.code < found.code || s == found && m.device < member.device)
+			if better {
+				found, member = s, m
+			}
+		}
+	}
+	return found, member
+}
+
+// guestOf returns the session in which the device follows a host.
+func (h *Hub) guestOf(k key) *session {
+	for _, s := range h.sessions {
+		if s.members[k] && s.host != k {
+			return s
+		}
+	}
+	return nil
 }
 
 func (h *Hub) SetState(userID, deviceID string, st State) error {
@@ -245,31 +377,99 @@ func (h *Hub) SetState(userID, deviceID string, st State) error {
 	if d == nil {
 		return ErrNotFound
 	}
-	d.state, d.stateAt = &st, time.Now()
+	now := time.Now()
+	started := d.sounds(st, now)
+	d.state, d.stateAt = &st, now
+	guest := h.guestOf(k) != nil
+	if guest {
+		d.since = time.Time{}
+	} else if started {
+		h.takeOver(k)
+	}
+	if st.SongID != "" && st.SongID == d.handed {
+		d.handed = ""
+		if !guest {
+			h.activate(k)
+		}
+	}
+	var left []*session
 	// A session follows its host when they move playback to another of their devices.
 	for _, s := range h.sessions {
-		if s.host.user != userID || s.host == k || !st.Playing {
+		if guest || s.host.user != userID || s.host == k || !st.Playing {
 			continue
 		}
-		if old := h.devices[s.host]; old == nil || old.state == nil || !old.state.Playing {
-			h.leave(k)
+		if old := h.devices[s.host]; started || old == nil || !old.audible() {
+			left = append(left, h.leave(k)...)
 			delete(s.members, s.host)
 			s.host = k
 			s.members[k] = true
 		}
 	}
-	h.notify()
+	h.recount(userID, left...)
+	h.notify(userID, left...)
+	h.notifyPlayback(k)
 	return nil
 }
 
-// Send delivers a command to one of the same user's devices.
+// Send delivers a command to one of the same user's devices, or to the main one when target is "active".
 func (h *Hub) Send(userID, target string, cmd Command) error {
-	if len(cmd.Queue) > maxQueue {
+	if !validEntries(cmd.Entries) {
 		return ErrLimit
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.deliver(key{userID, target}, cmd)
+	a := h.accounts[userID]
+	if target == "active" {
+		if a == nil {
+			return ErrNotFound
+		}
+		target = a.active
+	}
+	if cmd.Number != 0 && (a == nil || a.number != cmd.Number || a.active != target) {
+		// The sender's view is wrong, so send it the right one.
+		h.notify(userID)
+		return ErrStale
+	}
+	cmd.Number, cmd.By = 0, ""
+	k := key{userID, target}
+	if len(cmd.Queue) > h.longest(k) {
+		return ErrLimit
+	}
+	if s := h.guestOf(k); s != nil && cmd.Action == "transfer" {
+		if s.host.user != userID {
+			return ErrForbidden
+		}
+		// It would go back to following the host instead of taking over from it.
+		delete(s.members, k)
+		h.notify(userID, s)
+	}
+	err := h.deliver(k, h.placed(k, cmd))
+	if err == nil && cmd.Action == "transfer" {
+		h.devices[k].handed = cmd.pausedSong()
+	}
+	return err
+}
+
+// pausedSong is the song that a transfer leaves paused, or empty if it is to play.
+func (c Command) pausedSong() string {
+	if c.Playing {
+		return ""
+	}
+	if at := slices.IndexFunc(c.Entries, func(e Entry) bool { return e.Key == c.Entry }); at >= 0 {
+		return c.Entries[at].ID
+	}
+	if c.Index >= 0 && c.Index < len(c.Queue) {
+		return c.Queue[c.Index]
+	}
+	return ""
+}
+
+// longest is how many songs the device takes at once.
+func (h *Hub) longest(k key) int {
+	if d := h.devices[k]; d != nil && d.protocol >= 2 {
+		return maxShared
+	}
+	return maxQueue
 }
 
 func (h *Hub) deliver(k key, cmd Command) error {
@@ -302,14 +502,16 @@ func (h *Hub) CreateSession(userID, deviceID string) (string, error) {
 	if h.devices[k] == nil {
 		return "", ErrNotFound
 	}
-	h.leave(k)
-	s := &session{code: newCode(), host: k, guestControl: true, members: map[key]bool{k: true}, invited: map[string]bool{}}
+	left := h.leave(k)
+	s := &session{code: newCode(), host: k, guestControl: true, guestQueue: true, members: map[key]bool{k: true}, invited: map[string]bool{}}
 	h.sessions[s.code] = s
-	h.notify()
+	h.recount(userID, left...)
+	h.notify(userID, left...)
 	return s.code, nil
 }
 
-func (h *Hub) Join(userID, deviceID, code string) error {
+// Join adds the device to a session. With move, it takes the place of the user's other devices there.
+func (h *Hub) Join(userID, deviceID, code string, move bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	k := key{userID, deviceID}
@@ -320,27 +522,89 @@ func (h *Hub) Join(userID, deviceID, code string) error {
 	if s.members[k] {
 		return nil
 	}
-	h.leave(k)
+	left := append(h.leave(k), s)
 	s.members[k] = true
-	h.notify()
+	if move {
+		for m := range s.members {
+			if m.user == userID && m != k && m != s.host {
+				delete(s.members, m)
+				// It would play on by itself otherwise.
+				_ = h.deliver(m, Command{Action: "pause"})
+			}
+		}
+	}
+	h.recount(userID, left...)
+	h.notify(userID, left...)
 	return nil
 }
 
+// Leave takes the device out of its session, or else the user's device that is in one.
 func (h *Hub) Leave(userID, deviceID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.leave(key{userID, deviceID})
-	h.notify()
+	k := key{userID, deviceID}
+	if h.memberOf(k) == nil {
+		if s, member := h.joined(userID); s != nil {
+			k = member
+		}
+	}
+	left := h.leave(k)
+	h.recount(userID, left...)
+	h.notify(userID, left...)
 }
 
-// leave ends the session when the host leaves it.
-func (h *Hub) leave(k key) {
+// recount finds the main devices again, also of everyone in the sessions that changed.
+func (h *Hub) recount(userID string, sessions ...*session) {
+	users := map[string]bool{userID: true}
+	for _, s := range sessions {
+		for m := range s.members {
+			users[m.user] = true
+		}
+	}
+	for k, d := range h.devices {
+		if users[k.user] && h.guestOf(k) != nil {
+			d.since = time.Time{}
+		}
+	}
+	for user := range users {
+		h.elect(user)
+	}
+}
+
+func (h *Hub) memberOf(k key) *session {
+	for _, s := range h.sessions {
+		if s.members[k] {
+			return s
+		}
+	}
+	return nil
+}
+
+// leave ends the session when the host leaves it, and returns the sessions that changed.
+func (h *Hub) leave(k key) []*session {
+	var left []*session
 	for code, s := range h.sessions {
+		if !s.members[k] {
+			continue
+		}
+		left = append(left, s)
 		if s.host == k {
 			delete(h.sessions, code)
+			for m := range s.members {
+				h.release(m)
+			}
 			continue
 		}
 		delete(s.members, k)
+		h.release(k)
+	}
+	return left
+}
+
+// release counts a device that followed a host as a player of its own, since its song plays on.
+func (h *Hub) release(k key) {
+	if d := h.devices[k]; d != nil && d.audible() && d.since.IsZero() && h.guestOf(k) == nil {
+		d.since = time.Now()
 	}
 }
 
@@ -353,11 +617,22 @@ func (h *Hub) hosted(k key) *session {
 	return nil
 }
 
+// managed returns the session that the user hosts, from any of their devices.
+func (h *Hub) managed(k key) *session {
+	if s := h.hosted(k); s != nil {
+		return s
+	}
+	if s, member := h.joined(k.user); s != nil && s.host == member {
+		return s
+	}
+	return nil
+}
+
 // Invite never reports whether the user exists.
 func (h *Hub) Invite(userID, deviceID, username string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s := h.hosted(key{userID, deviceID})
+	s := h.managed(key{userID, deviceID})
 	if s == nil {
 		return ErrForbidden
 	}
@@ -365,36 +640,79 @@ func (h *Hub) Invite(userID, deviceID, username string) error {
 		return ErrLimit
 	}
 	s.invited[strings.ToLower(strings.TrimSpace(username))] = true
-	h.notify()
+	h.notify(userID, s)
 	return nil
 }
 
 func (h *Hub) SetGuestControl(userID, deviceID string, on bool) error {
+	return h.allow(userID, deviceID, func(s *session) { s.guestControl = on })
+}
+
+// SetGuestQueue decides whether guests may add, remove and move songs.
+func (h *Hub) SetGuestQueue(userID, deviceID string, on bool) error {
+	return h.allow(userID, deviceID, func(s *session) { s.guestQueue = on })
+}
+
+func (h *Hub) allow(userID, deviceID string, change func(*session)) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s := h.hosted(key{userID, deviceID})
+	s := h.managed(key{userID, deviceID})
 	if s == nil {
 		return ErrForbidden
 	}
-	s.guestControl = on
-	h.notify()
+	change(s)
+	h.notify(userID, s)
 	return nil
 }
 
-var guestActions = []string{"play", "pause", "next", "prev", "seek"}
+var (
+	guestActions = []string{"play", "pause", "next", "prev", "seek", "jump"}
+	queueActions = []string{"add", "remove", "move"}
+)
 
-// SessionSend passes a guest's command to the host, if the host allows it.
+// SessionSend passes a command from a member, or from another device of theirs, to the host if the host allows it.
 func (h *Hub) SessionSend(userID, deviceID string, cmd Command) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	me := key{userID, deviceID}
-	for _, s := range h.sessions {
-		if s.members[me] {
-			if !s.guestControl || !slices.Contains(guestActions, cmd.Action) {
-				return ErrForbidden
-			}
-			return h.deliver(s.host, Command{Action: cmd.Action, Position: cmd.Position})
-		}
+	s := h.memberOf(me)
+	if s == nil {
+		s, me = h.joined(userID)
 	}
-	return ErrNotFound
+	if s == nil {
+		return ErrNotFound
+	}
+	if len(cmd.Queue) > h.longest(s.host) {
+		return ErrLimit
+	}
+	host, member := h.devices[s.host], h.devices[me]
+	if host == nil || member == nil {
+		return ErrNotFound
+	}
+	edits := slices.Contains(queueActions, cmd.Action)
+	if !edits && !slices.Contains(guestActions, cmd.Action) {
+		return ErrForbidden
+	}
+	allowed := s.guestControl
+	if edits {
+		allowed = s.guestQueue
+	}
+	if !allowed && s.host.user != userID {
+		return ErrForbidden
+	}
+	// A host with an older app would ignore these without a word.
+	if edits && (host.state == nil || !host.state.Edit) || cmd.Action == "jump" && (host.state == nil || !host.state.Jump) {
+		return ErrNotFound
+	}
+	res := Command{Action: cmd.Action, Position: cmd.Position, Index: cmd.Index, SongID: cmd.SongID, To: cmd.To, Next: cmd.Next}
+	if edits {
+		res.By = member.username
+	}
+	if cmd.Action == "add" {
+		if len(cmd.Queue) == 0 {
+			return ErrNotFound
+		}
+		res.Queue = cmd.Queue
+	}
+	return h.deliver(s.host, h.placed(s.host, res))
 }

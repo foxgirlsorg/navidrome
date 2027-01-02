@@ -7,7 +7,8 @@ import "github.com/navidrome/navidrome/server/subsonic/responses"
 // Bump a version when a feature's requests or responses change incompatibly.
 var forkExtensions = responses.OpenSubsonicExtensions{
 	// Device control and listening sessions: connectEvents, connectState, connectCommand, connectSession.
-	{Name: "foxgirlsConnect", Versions: []int32{1}},
+	// Version 2 adds the shared queue, connectQueue, for devices that connect with protocol=2.
+	{Name: "foxgirlsConnect", Versions: []int32{1, 2}},
 	// Uploaded profile pictures: the native API's /api/avatar/{userId}.
 	{Name: "foxgirlsAvatar", Versions: []int32{1}},
 	// Artists never picked for the user: getBlockedArtists, setArtistBlocked.

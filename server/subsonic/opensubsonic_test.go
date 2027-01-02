@@ -61,7 +61,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(*response.Subsonic.OpenSubsonicExtensions).To(SatisfyAll(
 				HaveLen(11),
-				ContainElement(responses.OpenSubsonicExtension{Name: "foxgirlsConnect", Versions: []int32{1}}),
+				ContainElement(responses.OpenSubsonicExtension{Name: "foxgirlsConnect", Versions: []int32{1, 2}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "foxgirlsAvatar", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "transcodeOffset", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "formPost", Versions: []int32{1}}),

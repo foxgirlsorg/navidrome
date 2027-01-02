@@ -111,6 +111,13 @@ export const BackIcon = outline(<path d="m12 19-7-7 7-7M19 12H5" />)
 export const ShuffleIcon = outline(
   <path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h2c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M2 6h2c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />,
 )
+// The shuffle arrows with a spark in place of one tail.
+export const SmartShuffleIcon = outline(
+  <>
+    <path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h2c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8" />
+    <path d="M5 2v6M2 5h6" />
+  </>,
+)
 export const RepeatIcon = outline(
   <path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" />,
 )

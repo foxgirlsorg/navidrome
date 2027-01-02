@@ -10,11 +10,14 @@ export const shuffleQueue = (queue, first = -1) => {
     position: item.position ?? i,
   }))
   const head = first >= 0 ? items.splice(first, 1) : []
-  for (let i = items.length - 1; i > 0; i--) {
+  // What only keeps the queue going stays behind the user's own songs.
+  const own = items.filter((item) => item.tag !== 'endless')
+  const more = items.filter((item) => item.tag === 'endless')
+  for (let i = own.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    ;[items[i], items[j]] = [items[j], items[i]]
+    ;[own[i], own[j]] = [own[j], own[i]]
   }
-  return [...head, ...items]
+  return [...head, ...own, ...more]
 }
 
 export const unshuffleQueue = (queue) =>
@@ -22,12 +25,26 @@ export const unshuffleQueue = (queue) =>
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || 0)
     .map(({ position, ...item }) => item)
 
-export const addAtEnd = (queue, tracks) => {
-  if (!isShuffled(queue)) return [...queue, ...tracks]
-  const last = queue.reduce((max, i) => Math.max(max, i.position ?? 0), 0)
+// Songs that the user adds go before those that only keep the queue going and are still to come
+// after the one at `current`.
+export const endOf = (queue, current = -1) => {
+  let end = queue.length
+  while (end > current + 1 && queue[end - 1].tag === 'endless') end--
+  return end
+}
+
+export const addAtEnd = (queue, tracks, end = queue.length) => {
+  const before = queue.slice(0, end)
+  const after = queue.slice(end)
+  if (!isShuffled(queue)) return [...before, ...tracks, ...after]
+  const last = before.reduce((max, i) => Math.max(max, i.position ?? 0), 0)
+  const next = Math.min(...after.map((i) => i.position ?? Infinity))
+  const to = next > last && next < Infinity ? next : last + tracks.length + 1
+  const step = (to - last) / (tracks.length + 1)
   return [
-    ...queue,
-    ...tracks.map((item, i) => ({ ...item, position: last + 1 + i })),
+    ...before,
+    ...tracks.map((item, i) => ({ ...item, position: last + step * (i + 1) })),
+    ...after,
   ]
 }
 

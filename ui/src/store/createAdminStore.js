@@ -13,6 +13,7 @@ import { loadState, saveState } from './persistState'
 import config from '../config'
 import { getLayoutPreference } from '../layout/layoutPreference'
 import { blockedMiddleware } from '../blocked/logic'
+import { connectMiddleware } from '../connect/middleware'
 
 const createAdminStore = ({
   authProvider,
@@ -75,6 +76,7 @@ const createAdminStore = ({
     composeEnhancers(
       applyMiddleware(
         blockedMiddleware,
+        connectMiddleware,
         sagaMiddleware,
         routerMiddleware(history),
       ),
@@ -87,12 +89,22 @@ const createAdminStore = ({
       saveState({
         theme: state.theme,
         library: state.library,
-        player: (({ queue, volume, savedPlayIndex, mode, shuffled }) => ({
+        player: (({
           queue,
           volume,
           savedPlayIndex,
           mode,
           shuffled,
+          endless,
+          source,
+        }) => ({
+          queue,
+          volume,
+          savedPlayIndex,
+          mode,
+          shuffled,
+          endless,
+          source,
         }))(state.player),
         albumView: state.albumView,
         settings: state.settings,
